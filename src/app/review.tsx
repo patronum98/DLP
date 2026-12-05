@@ -1,0 +1,130 @@
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { PortraitCard } from '../components/PortraitCard';
+import { useTheme } from '../components/theme';
+import { evaluate, portrait } from '../lib/ai';
+import { useSelected } from '../lib/selected';
+import { notes, stats } from '../lib/stats';
+import { useDay } from '../lib/store';
+import { dur, fromYmd } from '../lib/time';
+
+export default function Review() {
+  const c = useTheme();
+  const insets = useSafeAreaInsets();
+  const date = useSelected();
+  const [day, update] = useDay(date);
+  const [memo, setMemo] = useState(day.memo);
+  const [diary, setDiary] = useState(day.diary);
+  const [busy, setBusy] = useState<'' | 'eval' | 'portrait'>('');
+  const [err, setErr] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // Keep the text boxes in step when the day changes or a prompt-bar "메모 …" lands.
+  useEffect(() => setMemo(day.memo), [day.memo]);
+  useEffect(() => setDiary(day.diary), [day.diary]);
+
+  const saveText = (k: 'memo' | 'diary', v: string) => {
+    (k === 'memo' ? setMemo : setDiary)(v);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => update((d) => void (d[k] = v)), 500);
+  };
+
+  const S = stats(day, date);
+  const pc = (v: number | null) => (v == null ? '–' : `${Math.round(v * 100)}%`);
+  const meters: [string, number, string, string][] = [
+    ['계획 이행', S.rate ?? 0, pc(S.rate), c.co],
+    ['기록한 시간', S.planMin ? Math.min(1, S.actMin / S.planMin) : 0, dur(S.actMin), c.co],
+    ['계획 밖 활동', S.actMin ? S.unplannedMin / S.actMin : 0, dur(S.unplannedMin), c.amb],
+    ['폰 사용', Math.min(1, S.phoneMin / 300), dur(S.phoneMin), c.ph],
+    ['이동', Math.min(1, S.moveMin / 180), `${dur(S.moveMin)}${S.moves.length ? ` · ${S.moves.length}번` : ''}`, c.mute],
+  ];
+
+  const ask = async (what: 'eval' | 'portrait') => {
+    setBusy(what);
+    setErr('');
+    try {
+      if (what === 'eval') {
+        const text = await evaluate(day, date);
+        await update((d) => void (d.aiEval = text));
+      } else {
+        const p = await portrait(day, date);
+        await update((d) => void (d.portrait = p));
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Claude에게 묻지 못했어요.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const d = fromYmd(date);
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 18 }} keyboardShouldPersistTaps="handled">
+        <Text style={[st.h1, { color: c.ink }]}>
+          {d.getMonth() + 1}월 {d.getDate()}일 마무리
+        </Text>
+
+        <View style={[st.card, { borderColor: c.line }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+            <Text style={[st.h2, { color: c.ink }]}>시간 평가</Text>
+            <Text style={[st.big, { color: c.co }]}>{S.score ?? '–'}</Text>
+          </View>
+          <View style={{ gap: 12, marginVertical: 10 }}>
+            {meters.map(([label, v, text, color]) => (
+              <View key={label} style={st.meter}>
+                <Text style={{ width: 86, color: c.ink, fontSize: 14 }}>{label}</Text>
+                <View style={[st.bar, { backgroundColor: c.soft }]}>
+                  <View style={{ width: `${Math.round(v * 100)}%`, height: '100%', backgroundColor: color, borderRadius: 5 }} />
+                </View>
+                <Text style={{ color: c.ink, fontWeight: '700', fontSize: 14, fontVariant: ['tabular-nums'] }}>{text}</Text>
+              </View>
+            ))}
+          </View>
+          {notes(day, S).map((n) => (
+            <Text key={n} style={{ color: c.ink, fontSize: 15, lineHeight: 22, marginTop: 4 }}>
+              • {n}
+            </Text>
+          ))}
+          <AskBtn label="AI 평가 받기" busy={busy === 'eval'} onPress={() => ask('eval')} />
+          {!!day.aiEval && <Text style={[st.ai, { color: c.ink, borderTopColor: c.line }]}>{day.aiEval}</Text>}
+        </View>
+
+        <View style={[st.card, { borderColor: c.line }]}>
+          <Text style={[st.h2, { color: c.ink }]}>하루 마무리</Text>
+          <Text style={[st.label, { color: c.ink }]}>메모</Text>
+          <TextInput multiline value={memo} onChangeText={(v) => saveText('memo', v)} placeholder="떠오른 것, 할 일, 기억할 것" placeholderTextColor={c.mute} style={[st.area, { borderColor: c.line, color: c.ink }]} />
+          <Text style={[st.label, { color: c.ink }]}>일기</Text>
+          <TextInput multiline value={diary} onChangeText={(v) => saveText('diary', v)} placeholder="오늘 하루는 어땠나요?" placeholderTextColor={c.mute} style={[st.area, { borderColor: c.line, color: c.ink, minHeight: 150 }]} />
+          <AskBtn label="AI가 그린 오늘의 나" busy={busy === 'portrait'} onPress={() => ask('portrait')} />
+          {day.portrait && <PortraitCard p={day.portrait} />}
+        </View>
+        {!!err && <Text style={{ color: c.ph, fontWeight: '700' }}>{err}</Text>}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+function AskBtn({ label, busy, onPress }: { label: string; busy: boolean; onPress: () => void }) {
+  const c = useTheme();
+  return (
+    <Pressable accessibilityRole="button" disabled={busy} onPress={onPress} style={({ pressed }) => [st.btn, { backgroundColor: c.co, opacity: busy || pressed ? 0.6 : 1 }]}>
+      {busy ? <ActivityIndicator color={c.coInk} /> : <Text style={{ color: c.coInk, fontWeight: '700', fontSize: 15 }}>{label}</Text>}
+    </Pressable>
+  );
+}
+
+const st = StyleSheet.create({
+  h1: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  h2: { fontSize: 20, fontWeight: '800' },
+  big: { fontSize: 40, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  card: { borderWidth: 1, borderRadius: 14, padding: 16 },
+  meter: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bar: { flex: 1, height: 10, borderRadius: 5, overflow: 'hidden' },
+  btn: { minHeight: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 14, paddingHorizontal: 16 },
+  ai: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, fontSize: 15, lineHeight: 23 },
+  label: { fontSize: 14, fontWeight: '700', marginTop: 12, marginBottom: 6 },
+  area: { minHeight: 90, borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 16, textAlignVertical: 'top' },
+});

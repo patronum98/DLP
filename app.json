@@ -1,13 +1,18 @@
 {
   "expo": {
-    "name": "haru-app",
+    "name": "하루 기록장",
     "slug": "haru-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.haru.daylog",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "오늘 어디에 있었는지 하루 기록에 남기려고 위치를 사용해요.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "앱을 닫아도 머문 장소와 이동을 기록하려면 위치 접근이 항상 필요해요."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -16,10 +21,29 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.haru.daylog"
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "앱을 닫아도 머문 장소와 이동을 기록하려면 위치 접근이 항상 필요해요.",
+          "locationWhenInUsePermission": "오늘 어디에 있었는지 하루 기록에 남기려고 위치를 사용해요.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ]
+    ],
+    "scheme": "haru",
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }
