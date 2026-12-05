@@ -40,3 +40,7 @@ yarn-error.*
 /ios
 /android
 /android
+
+# native build output of local modules, built APKs
+modules/*/android/build/
+*.apk
