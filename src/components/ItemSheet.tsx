@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { deleteItem, editItem } from '../lib/commands';
@@ -12,6 +13,8 @@ const CHECK_LABEL: Record<string, string> = { '': '자동', done: '완료', part
 
 export function ItemSheet({ date, target, check, onClose }: { date: string; target: { kind: Kind; item: Item } | null; check?: Check; onClose: () => void }) {
   const c = useTheme();
+  // The app draws under the system navigation bar, so lift the buttons above it.
+  const insets = useSafeAreaInsets();
   const [t, setT] = useState('');
   const [s, setS] = useState('');
   const [e, setE] = useState('');
@@ -60,9 +63,9 @@ export function ItemSheet({ date, target, check, onClose }: { date: string; targ
   );
 
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
+    <Modal transparent statusBarTranslucent navigationBarTranslucent animationType="slide" visible onRequestClose={onClose}>
       <Pressable style={st.scrim} onPress={onClose} accessibilityLabel="닫기" />
-      <KeyboardAvoidingView behavior="padding" style={[st.sheet, { backgroundColor: c.bg }]}>
+      <KeyboardAvoidingView behavior="padding" style={[st.sheet, { backgroundColor: c.bg, paddingBottom: 20 + insets.bottom }]}>
         <Text style={[st.h, { color: c.ink }]}>
           {NAME[kind]} 고치기{item.auto ? ' · 자동 기록' : ''}
         </Text>

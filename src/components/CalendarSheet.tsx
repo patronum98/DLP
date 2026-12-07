@@ -42,7 +42,7 @@ export function CalendarSheet({ visible, selected, onPick, onClose }: { visible:
   const t = today();
 
   return (
-    <Modal transparent animationType="fade" visible={visible} onRequestClose={onClose}>
+    <Modal transparent statusBarTranslucent navigationBarTranslucent animationType="fade" visible={visible} onRequestClose={onClose}>
       <Pressable style={st.scrim} onPress={onClose} accessibilityLabel="닫기">
         {/* Inner Pressable swallows taps so touching the card does not close it. */}
         <Pressable style={[st.card, { backgroundColor: c.bg }]} onPress={() => {}}>

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, usePinchGesture } from 'react-native-gesture-handler';
 
 import { appTotals, lanes, phoneBlocks, type AppUse, type PhoneBlock } from '../lib/layout';
@@ -300,16 +301,17 @@ function UsageGrid({ totals, c }: { totals: AppUse[]; c: Theme }) {
 
 /** What is inside one phone box: app totals, then each session, tappable to edit. */
 function BlockSheet({ block, c, onClose, onPick }: { block: PhoneBlock | null; c: Theme; onClose: () => void; onPick: (x: Item) => void }) {
+  const insets = useSafeAreaInsets();
   if (!block) return null;
   const sorted = [...block.items].sort((a, b) => a.s - b.s);
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
+    <Modal transparent statusBarTranslucent navigationBarTranslucent animationType="slide" visible onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: '#0006' }} onPress={onClose} accessibilityLabel="닫기" />
-      <View style={[st.bsheet, { backgroundColor: c.bg }]}>
+      <View style={[st.bsheet, { backgroundColor: c.bg, paddingBottom: 20 + insets.bottom }]}>
         <Text style={{ color: c.ink, fontSize: 20, fontWeight: '800' }}>
           {fm(block.s)}–{fm(block.e)} 폰 사용
         </Text>
-        <View style={[st.tiles, { marginVertical: 12 }]}>
+        <View style={[st.chips, { marginVertical: 12 }]}>
           {block.apps.map((a) => (
             <View key={a.app} style={[st.chip, { borderColor: c.ph }]}>
               <Text style={{ color: c.ink, fontWeight: '700' }}>{a.app}</Text>
@@ -363,7 +365,8 @@ const st = StyleSheet.create({
   markText: { fontSize: 11, fontWeight: '800' },
   now: { position: 'absolute', right: 0, height: 2 },
   block: { position: 'absolute', left: 2, right: 2, borderRadius: 7, borderLeftWidth: 3, padding: 3, overflow: 'hidden' },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 3 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tile: { width: '48%', borderRadius: 5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 1 },
   tileName: { fontSize: 8, fontWeight: '600' },
   tileMin: { fontSize: 10, fontWeight: '800', fontVariant: ['tabular-nums'] },
