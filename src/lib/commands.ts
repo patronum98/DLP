@@ -8,9 +8,7 @@ import { NAME, type Day, type Item, type Kind } from './types';
 export type Result = { ok: boolean; msg: string; date: string; undo?: Day };
 
 function find(list: Item[], r: Command) {
-  return list.filter(
-    (x) => (r.s == null || r.op === 'move' || x.s === r.s || overlap(x, { s: r.s, e: r.s + 1 }) > 0) && (!r.t || sim(x.t, r.t)),
-  );
+  return list.filter((x) => (r.s == null || r.op === 'move' || x.s === r.s || overlap(x, { s: r.s, e: r.s + 1 }) > 0) && (!r.t || sim(x.t, r.t)));
 }
 
 /** Remove items; auto items are remembered as dismissed so a re-sync does not restore them. */
@@ -105,6 +103,11 @@ export function editItem(date: string, kind: Kind, id: string, patch: Partial<It
     Object.assign(x, patch);
     if (x.auto) d.overrides[id] = { ...d.overrides[id], ...patch };
   });
+}
+
+/** Adds an item made in the item sheet (tapping an empty spot on the timeline). */
+export function addItem(date: string, kind: Kind, item: Omit<Item, 'id'>) {
+  return updateDay(date, (d) => void d[kind].push({ ...item, id: uid() }));
 }
 
 export function deleteItem(date: string, kind: Kind, id: string) {

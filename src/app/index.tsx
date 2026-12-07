@@ -38,7 +38,7 @@ export default function Today() {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ msg: string; err?: boolean; undo?: { date: string; day: Day } } | null>(null);
-  const [edit, setEdit] = useState<{ kind: Kind; item: Item } | null>(null);
+  const [edit, setEdit] = useState<{ kind: Kind; item: Item; isNew?: boolean } | null>(null);
   const [calendar, setCalendar] = useState(false);
   const [syncNote, setSyncNote] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -144,7 +144,14 @@ export default function Today() {
         <View style={{ padding: 16 }} onLayout={(e) => (outerY.current = e.nativeEvent.layout.y)}>
           {!!syncNote && <Text style={[st.note, { color: c.mute }]}>{syncNote}</Text>}
           <View onLayout={(e) => (innerY.current = e.nativeEvent.layout.y)}>
-            <Timeline day={day} date={date} plans={S.plans} onPress={(kind, item) => setEdit({ kind, item })} onZoomStep={zoomStep} />
+            <Timeline
+              day={day}
+              date={date}
+              plans={S.plans}
+              onPress={(kind, item) => setEdit({ kind, item })}
+              onAdd={(kind, s) => setEdit({ kind, isNew: true, item: { id: '', t: '', s, e: s + (kind === 'phone' ? 30 : 60), place: '', tr: '' } })}
+              onZoomStep={zoomStep}
+            />
           </View>
         </View>
       </ScrollView>

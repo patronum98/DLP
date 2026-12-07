@@ -31,12 +31,15 @@ export function Timeline({
   date,
   plans,
   onPress,
+  onAdd,
   onZoomStep,
 }: {
   day: Day;
   date: string;
   plans: PlanStatus[];
   onPress: (k: Kind, x: Item) => void;
+  /** Tapping an empty spot in a column: the minute tapped, snapped to the grid. */
+  onAdd?: (k: Kind, minute: number) => void;
   onZoomStep?: (ratio: number, focalY: number | null, bodyY: number) => void;
 }) {
   const c = useTheme();
@@ -45,6 +48,7 @@ export function Timeline({
   const zRef = useRef(Z);
   const base = useRef(Z);
   const bodyY = useRef(0);
+  const layers = useRef<Partial<Record<Kind, React.ComponentRef<typeof View> | null>>>({});
 
   const apply = (next: number, focal: number | null) => {
     const z = clamp(next);
@@ -82,12 +86,32 @@ export function Timeline({
   const ticks: number[] = [];
   for (let m = h0 * 60; m <= h1 * 60; m += step) ticks.push(m);
 
-  const rules = ticks.map((m) => (
-    <View key={m} style={[st.rule, { top: top(m), borderTopColor: c.line, opacity: m % 60 === 0 ? 1 : m % 15 === 0 ? 0.6 : 0.3 }]} />
-  ));
+  const rules = ticks.map((m) => <View key={m} pointerEvents="none" style={[st.rule, { top: top(m), borderTopColor: c.line, opacity: m % 60 === 0 ? 1 : m % 15 === 0 ? 0.6 : 0.3 }]} />);
+
+  // Empty space in a column is a button: tap to add an item starting there.
+  const snap = Z >= 4 ? 5 : 15;
+  const tapLayer = (kind: Kind) => (
+    <Pressable
+      ref={(r) => {
+        layers.current[kind] = r;
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`${kind === 'plan' ? '계획' : kind === 'act' ? '실제' : '폰'} 추가`}
+      onPress={(e) => {
+        // Measure the column on tap: locationY is not reliable everywhere, pageY minus the column's top is.
+        const pageY = e.nativeEvent.pageY;
+        layers.current[kind]?.measure((_x, _y, _w, _h, _px, py) => {
+          const m = h0 * 60 + (pageY - py) / Z;
+          if (Number.isFinite(m)) onAdd?.(kind, Math.max(h0 * 60, Math.floor(m / snap) * snap));
+        });
+      }}
+      style={({ pressed }) => [StyleSheet.absoluteFill, { backgroundColor: pressed ? c.soft : 'transparent' }]}
+    />
+  );
 
   const column = (kind: 'plan' | 'act') => (
     <View style={[st.col, { borderLeftColor: c.line, height }]}>
+      {tapLayer(kind)}
       {rules}
       {lanes(day[kind], minLen).map(({ x, lane, lanes: n }) => {
         const h = Math.max(MIN_BOX, (x.e - x.s) * Z) - 2;
@@ -131,6 +155,7 @@ export function Timeline({
   const TILE = 30;
   const phone = (
     <View style={[st.col, { borderLeftColor: c.line, height }]}>
+      {tapLayer('phone')}
       {rules}
       {phoneBlocks(day.phone, Z >= 2.5 ? 0 : 12 / Z, minLen).map((b) => {
         const h = Math.max(MIN_BOX, (b.e - b.s) * Z) - 2;
@@ -207,7 +232,7 @@ export function Timeline({
           <Head label="폰" swatch={{ backgroundColor: c.ph }} color={c.ink} flex={0.8} />
         </View>
         <View style={[st.zoomBar, { borderBottomColor: c.line }]}>
-          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>두 손가락으로 벌리면 확대돼요 · {step === 60 ? '1시간' : `${step}분`} 간격</Text>
+          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>빈 곳을 누르면 일정 추가 · 두 손가락으로 확대</Text>
           {zoomBtn('−', -1, '축소')}
           {zoomBtn('+', 1, '확대')}
         </View>
@@ -219,10 +244,7 @@ export function Timeline({
                 .map((m) => {
                   const hour = m % 60 === 0;
                   return (
-                    <Text
-                      key={m}
-                      style={[st.hour, { top: top(m) - (m === h0 * 60 ? 0 : 8), color: c.mute, fontSize: hour ? 12 : 10, fontWeight: hour ? '600' : '400' }]}
-                    >
+                    <Text key={m} style={[st.hour, { top: top(m) - (m === h0 * 60 ? 0 : 8), color: c.mute, fontSize: hour ? 12 : 10, fontWeight: hour ? '600' : '400' }]}>
                       {hour ? pad(Math.floor(m / 60) % 24) : `:${pad(m % 60)}`}
                     </Text>
                   );
