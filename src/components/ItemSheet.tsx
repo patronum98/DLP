@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { deleteItem, editItem } from '../lib/commands';
 import { updateDay } from '../lib/store';
@@ -61,7 +61,7 @@ export function ItemSheet({ date, target, check, onClose }: { date: string; targ
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}>
       <Pressable style={st.scrim} onPress={onClose} accessibilityLabel="닫기" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[st.sheet, { backgroundColor: c.bg }]}>
+      <KeyboardAvoidingView behavior="padding" style={[st.sheet, { backgroundColor: c.bg }]}>
         <Text style={[st.h, { color: c.ink }]}>
           {NAME[kind]} 고치기{item.auto ? ' · 자동 기록' : ''}
         </Text>

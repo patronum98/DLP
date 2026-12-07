@@ -21,6 +21,8 @@ export default function Layout() {
         tabBarInactiveTintColor: c.mute,
         tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.line },
         sceneStyle: { backgroundColor: c.bg },
+        // The tab bar would otherwise ride up on the keyboard and sit between it and the input.
+        tabBarHideOnKeyboard: true,
       }}
     >
       <Tabs.Screen name="index" options={{ title: '오늘', tabBarIcon: icon('◷') }} />
