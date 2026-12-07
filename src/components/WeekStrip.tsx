@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { usePanGesture } from 'react-native-gesture-handler';
+import { Gesture } from './Gesture';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { addDays, fromYmd, today, WEEKDAY } from '../lib/time';
@@ -54,7 +55,7 @@ export function WeekStrip({ selected, onPick, onOpenCalendar }: { selected: stri
         <Arrow label="‹" a11y="지난주" onPress={() => week(-1)} color={c.ink} />
         <Arrow label="›" a11y="다음 주" onPress={() => week(1)} color={c.ink} />
       </View>
-      <GestureDetector gesture={swipe}>
+      <Gesture gesture={swipe}>
         <View style={st.row}>
           {days.map((d, i) => {
             const isSel = d === selected;
@@ -79,7 +80,7 @@ export function WeekStrip({ selected, onPick, onOpenCalendar }: { selected: stri
             );
           })}
         </View>
-      </GestureDetector>
+      </Gesture>
     </View>
   );
 }

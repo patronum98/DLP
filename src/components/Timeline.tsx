@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GestureDetector, usePinchGesture } from 'react-native-gesture-handler';
+import { usePinchGesture } from 'react-native-gesture-handler';
+import { Gesture } from './Gesture';
 
 import { appTotals, lanes, phoneBlocks, type AppUse, type PhoneBlock } from '../lib/layout';
 import type { PlanStatus } from '../lib/stats';
@@ -236,7 +237,7 @@ export function Timeline({
           {zoomBtn('−', -1, '축소')}
           {zoomBtn('+', 1, '확대')}
         </View>
-        <GestureDetector gesture={pinch}>
+        <Gesture gesture={pinch}>
           <View style={{ flexDirection: 'row', height }} onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)}>
             <View style={{ width: GUTTER }}>
               {ticks
@@ -255,7 +256,7 @@ export function Timeline({
             <View style={{ flex: 0.8 }}>{phone}</View>
             {now > h0 * 60 && now < h1 * 60 && <View pointerEvents="none" style={[st.now, { top: top(now), left: GUTTER, backgroundColor: c.ph }]} />}
           </View>
-        </GestureDetector>
+        </Gesture>
       </View>
 
       {totals.length > 0 && <UsageGrid totals={totals} c={c} />}
