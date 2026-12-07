@@ -3,18 +3,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 // Gesture-handler's ScrollView lets a pinch on the timeline take over from scrolling.
 import { ScrollView } from 'react-native-gesture-handler';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarSheet } from '../components/CalendarSheet';
 import { ItemSheet } from '../components/ItemSheet';
 import { Timeline } from '../components/Timeline';
+import { WeekStrip } from '../components/WeekStrip';
 import { useTheme } from '../components/theme';
 import { run } from '../lib/commands';
 import { setSelected, useSelected } from '../lib/selected';
 import { stats } from '../lib/stats';
 import { saveDay, useDay } from '../lib/store';
 import { syncDay } from '../lib/sync';
-import { addDays, fm, fromYmd, today, WEEKDAY } from '../lib/time';
 import type { Day, Item, Kind } from '../lib/types';
 
 const EXAMPLES = [
@@ -32,7 +31,6 @@ const EXAMPLES = [
 
 export default function Today() {
   const c = useTheme();
-  const insets = useSafeAreaInsets();
   const date = useSelected();
   const [day] = useDay(date);
   const [q, setQ] = useState('');
@@ -92,11 +90,9 @@ export default function Today() {
     }
   };
 
-  const d = fromYmd(date);
-  const stops = routeStops(day.act);
-
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior="padding">
+      <WeekStrip selected={date} onPick={setSelected} onOpenCalendar={() => setCalendar(true)} />
       <ScrollView
         ref={scroll}
         contentContainerStyle={{ paddingBottom: 24 }}
@@ -105,42 +101,6 @@ export default function Today() {
         onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
         onLayout={(e) => (viewH.current = e.nativeEvent.layout.height)}
       >
-        <View style={[st.band, { backgroundColor: c.band, paddingTop: insets.top + 14 }]}>
-          <View style={st.bandRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={st.h1}>하루 기록장</Text>
-              <View style={st.nav}>
-                <NavBtn label="‹" onPress={() => setSelected(addDays(date, -1))} />
-                <Pressable accessibilityRole="button" accessibilityLabel="달력 열기" onPress={() => setCalendar(true)} style={({ pressed }) => [st.dateBtn, { opacity: pressed ? 0.6 : 1 }]}>
-                  <Text style={st.date}>
-                    {d.getMonth() + 1}월 {d.getDate()}일 {WEEKDAY[d.getDay()]} ▾
-                  </Text>
-                </Pressable>
-                <NavBtn label="›" onPress={() => setSelected(addDays(date, 1))} />
-                {date !== today() && <NavBtn label="오늘" onPress={() => setSelected(today())} />}
-              </View>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={st.score}>{S.score ?? '–'}</Text>
-              <Text style={st.scoreLabel}>시간 점수</Text>
-            </View>
-          </View>
-          <View style={st.route}>
-            {stops.length ? (
-              stops.map((s, i) => (
-                <View key={`${s.s}-${i}`} style={st.stopWrap}>
-                  {i > 0 && <Text style={st.leg}>– {s.tr || '이동'} –</Text>}
-                  <View style={st.dot} />
-                  <Text style={st.stop}>{s.place}</Text>
-                  <Text style={st.stopTime}>{fm(s.s)}</Text>
-                </View>
-              ))
-            ) : (
-              <Text style={st.stopTime}>장소가 기록되면 오늘의 동선이 여기 이어져요</Text>
-            )}
-          </View>
-        </View>
-
         <View style={{ padding: 16 }} onLayout={(e) => (outerY.current = e.nativeEvent.layout.y)}>
           {!!syncNote && <Text style={[st.note, { color: c.mute }]}>{syncNote}</Text>}
           <View onLayout={(e) => (innerY.current = e.nativeEvent.layout.y)}>
@@ -204,41 +164,7 @@ export default function Today() {
   );
 }
 
-function routeStops(act: Item[]) {
-  const sorted = [...act].filter((x) => !x.move).sort((a, b) => a.s - b.s);
-  const out: { place: string; tr: string; s: number }[] = [];
-  for (const x of sorted) {
-    if (!x.place) continue;
-    const last = out[out.length - 1];
-    if (!last || last.place !== x.place) out.push({ place: x.place, tr: x.tr, s: x.s });
-  }
-  return out;
-}
-
-function NavBtn({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [st.navBtn, { opacity: pressed ? 0.6 : 1 }]}>
-      <Text style={{ color: '#fff', fontSize: label.length > 1 ? 14 : 20 }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const st = StyleSheet.create({
-  band: { paddingHorizontal: 16, paddingBottom: 18 },
-  bandRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  h1: { color: '#fff', fontSize: 30, fontWeight: '800', letterSpacing: -0.6 },
-  nav: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' },
-  navBtn: { minWidth: 44, height: 44, borderRadius: 10, borderWidth: 1, borderColor: '#ffffff55', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  dateBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
-  date: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  score: { color: '#fff', fontSize: 60, fontWeight: '800', lineHeight: 64, fontVariant: ['tabular-nums'] },
-  scoreLabel: { color: '#ffffffcc', fontSize: 13 },
-  route: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 14, rowGap: 6 },
-  stopWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  leg: { color: '#ffffffcc', fontSize: 12, paddingHorizontal: 6 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff' },
-  stop: { color: '#fff', fontWeight: '700', fontSize: 14 },
-  stopTime: { color: '#ffffffbb', fontSize: 13 },
   note: { fontSize: 13, marginBottom: 8 },
   dock: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 10 },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },

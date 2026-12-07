@@ -232,7 +232,7 @@ export function Timeline({
           <Head label="폰" swatch={{ backgroundColor: c.ph }} color={c.ink} flex={0.8} />
         </View>
         <View style={[st.zoomBar, { borderBottomColor: c.line }]}>
-          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>빈 곳을 누르면 일정 추가 · 두 손가락으로 확대</Text>
+          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>빈 곳 누르면 추가 · 벌리면 확대</Text>
           {zoomBtn('−', -1, '축소')}
           {zoomBtn('+', 1, '확대')}
         </View>

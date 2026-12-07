@@ -6,7 +6,7 @@ import { fromYmd, pad, today, WEEKDAY } from '../lib/time';
 import { useTheme } from './theme';
 
 /** Dates (YYYY-MM-DD) that have anything saved, read from the per-day storage keys. */
-async function recordedDays(): Promise<Set<string>> {
+export async function recordedDays(): Promise<Set<string>> {
   try {
     const keys = await AsyncStorage.getAllKeys();
     return new Set(keys.filter((k) => k.startsWith('day:')).map((k) => k.slice(4)));
