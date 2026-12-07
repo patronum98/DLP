@@ -11,7 +11,7 @@ import { useTheme, type Theme } from './theme';
  * (or the title or the handle tapped) it opens into the whole month, and pushing up folds it again.
  * Sideways swipes or ‹ › move a week, or a month when open. Tapping a day opens it and folds the month.
  */
-export function WeekStrip({ selected, onPick }: { selected: string; onPick: (d: string) => void }) {
+export function WeekStrip({ selected, onPick, onOpenChange }: { selected: string; onPick: (d: string) => void; onOpenChange?: (open: boolean) => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const marked = useScheduledDays();
@@ -27,6 +27,7 @@ export function WeekStrip({ selected, onPick }: { selected: string; onPick: (d: 
     animate();
     if (v) setMonth(selected.slice(0, 7));
     setOpen(v);
+    onOpenChange?.(v);
   };
   const shiftMonth = (n: number) => {
     const [y, m] = month.split('-').map(Number);

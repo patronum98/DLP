@@ -37,6 +37,7 @@ export function Timeline({
   onMove,
   onDragging,
   onZoomStep,
+  fitHeight,
 }: {
   day: Day;
   date: string;
@@ -51,12 +52,15 @@ export function Timeline({
   /** True while an item is being dragged, so the screen can stop scrolling. */
   onDragging?: (on: boolean) => void;
   onZoomStep?: (ratio: number, focalY: number | null, bodyY: number) => void;
+  /** When set, draw the whole day within this many points (used while the month calendar is open). */
+  fitHeight?: number;
 }) {
   const c = useTheme();
-  const [Z, setZ] = useState(lastZoom);
+  // userZ is the zoom the person chose; Z is what is drawn (smaller while squeezed to fit).
+  const [userZ, setZ] = useState(lastZoom);
   const [block, setBlock] = useState<PhoneBlock | null>(null);
-  const zRef = useRef(Z);
-  const base = useRef(Z);
+  const zRef = useRef(userZ);
+  const base = useRef(userZ);
   const bodyY = useRef(0);
   // Long-press drag: which item, where the finger started, how far it has moved (points).
   const [drag, setDrag] = useState<{ kind: Kind; x: Item; y0: number; dy: number } | null>(null);
@@ -79,7 +83,7 @@ export function Timeline({
     onActivate: () => {
       base.current = zRef.current;
     },
-    onUpdate: (e) => apply(base.current * e.scale, e.focalY),
+    onUpdate: (e) => !fitHeight && apply(base.current * e.scale, e.focalY),
   });
 
   const all = [...day.plan, ...day.act, ...day.phone];
@@ -89,6 +93,8 @@ export function Timeline({
     h0 = Math.min(h0, Math.floor(x.s / 60));
     h1 = Math.max(h1, Math.ceil(x.e / 60));
   }
+  // While the month calendar is open the whole day is squeezed into the space left (fitHeight).
+  const Z = fitHeight ? Math.min(userZ, Math.max(0.2, fitHeight / ((h1 - h0) * 60))) : userZ;
   const top = (m: number) => (m - h0 * 60) * Z;
   const height = (h1 - h0) * 60 * Z;
   const now = nowMin(date);
@@ -96,7 +102,7 @@ export function Timeline({
 
   // Finer grid as you zoom in: every hour, then half hour, quarter hour, five minutes.
   const step = Z >= 4 ? 5 : Z >= 2.5 ? 15 : Z >= 1.6 ? 30 : 60;
-  const labelStep = Z >= 4 ? 15 : step;
+  const labelStep = Z >= 4 ? 15 : Z < 0.4 ? 120 : step;
   const ticks: number[] = [];
   for (let m = h0 * 60; m <= h1 * 60; m += step) ticks.push(m);
 
@@ -276,7 +282,7 @@ export function Timeline({
       accessibilityRole="button"
       accessibilityLabel={a11y}
       onPress={() => {
-        const next = dir > 0 ? STEPS.find((s) => s > Z + 0.01) : [...STEPS].reverse().find((s) => s < Z - 0.01);
+        const next = dir > 0 ? STEPS.find((s) => s > userZ + 0.01) : [...STEPS].reverse().find((s) => s < userZ - 0.01);
         if (next) apply(next, null);
       }}
       style={({ pressed }) => [st.zoomBtn, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
@@ -295,9 +301,9 @@ export function Timeline({
           <Head label="폰" swatch={{ backgroundColor: c.ph }} color={c.ink} flex={0.8} />
         </View>
         <View style={[st.zoomBar, { borderBottomColor: c.line }]}>
-          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>빈 곳 눌러 추가 · 꾹 눌러 끌면 이동</Text>
-          {zoomBtn('−', -1, '축소')}
-          {zoomBtn('+', 1, '확대')}
+          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>{fitHeight ? '하루 전체 보기 · 달력을 접으면 원래 크기로' : '빈 곳 눌러 추가 · 꾹 눌러 끌면 이동'}</Text>
+          {!fitHeight && zoomBtn('−', -1, '축소')}
+          {!fitHeight && zoomBtn('+', 1, '확대')}
         </View>
         <Gesture gesture={pinch}>
           <View style={{ flexDirection: 'row', height }} onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)} {...dragHandlers}>

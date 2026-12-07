@@ -16,6 +16,9 @@ import { syncDay } from '../lib/sync';
 import { fm } from '../lib/time';
 import type { Day, Item, Kind } from '../lib/types';
 
+/** Height of the timeline's column titles and zoom bar above the hours. */
+const TIMELINE_HEAD = 90;
+
 const EXAMPLES = [
   '3시 운동 @헬스장 버스',
   '오전 10시-12시 회의 @회사',
@@ -45,6 +48,9 @@ export default function Today() {
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollY = useRef(0);
   const viewH = useRef(0);
+  const [viewHeight, setViewHeight] = useState(0);
+  // The month calendar is open: squeeze the day into the space that is left.
+  const [monthOpen, setMonthOpen] = useState(false);
   const outerY = useRef(0);
   const innerY = useRef(0);
   const zoomStep = (ratio: number, focal: number | null, bodyY: number) => {
@@ -111,7 +117,15 @@ export default function Today() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior="padding">
-      <WeekStrip selected={date} onPick={setSelected} />
+      <WeekStrip
+        selected={date}
+        onPick={setSelected}
+        onOpenChange={(open) => {
+          setMonthOpen(open);
+          // Bring the squeezed day into view.
+          if (open) requestAnimationFrame(() => scroll.current?.scrollTo({ y: outerY.current, animated: true }));
+        }}
+      />
       <ScrollView
         ref={scroll}
         scrollEnabled={!dragging}
@@ -119,7 +133,10 @@ export default function Today() {
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
         onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
-        onLayout={(e) => (viewH.current = e.nativeEvent.layout.height)}
+        onLayout={(e) => {
+          viewH.current = e.nativeEvent.layout.height;
+          setViewHeight(e.nativeEvent.layout.height);
+        }}
       >
         <View style={{ padding: 16 }} onLayout={(e) => (outerY.current = e.nativeEvent.layout.y)}>
           {!!syncNote && <Text style={[st.note, { color: c.mute }]}>{syncNote}</Text>}
@@ -134,6 +151,7 @@ export default function Today() {
               onDragging={(on) => setDragging(on)}
               onAdd={(kind, s) => setEdit({ kind, isNew: true, item: { id: '', t: '', s, e: s + (kind === 'phone' ? 30 : 60), place: '', tr: '' } })}
               onZoomStep={zoomStep}
+              fitHeight={monthOpen && viewHeight ? Math.max(120, viewHeight - 32 - TIMELINE_HEAD) : undefined}
             />
           </View>
         </View>
