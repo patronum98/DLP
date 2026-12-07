@@ -4,16 +4,16 @@ import { AppState, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput,
 // Gesture-handler's ScrollView lets a pinch on the timeline take over from scrolling.
 import { ScrollView } from 'react-native-gesture-handler';
 
-import { CalendarSheet } from '../components/CalendarSheet';
 import { ItemSheet } from '../components/ItemSheet';
 import { Timeline } from '../components/Timeline';
 import { WeekStrip } from '../components/WeekStrip';
 import { useTheme } from '../components/theme';
-import { deleteItems, run } from '../lib/commands';
+import { deleteItems, editItem, run } from '../lib/commands';
 import { setSelected, useSelected } from '../lib/selected';
 import { stats } from '../lib/stats';
 import { saveDay, useDay } from '../lib/store';
 import { syncDay } from '../lib/sync';
+import { fm } from '../lib/time';
 import type { Day, Item, Kind } from '../lib/types';
 
 const EXAMPLES = [
@@ -37,7 +37,8 @@ export default function Today() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ msg: string; err?: boolean; undo?: { date: string; day: Day } } | null>(null);
   const [edit, setEdit] = useState<{ kind: Kind; item: Item; isNew?: boolean } | null>(null);
-  const [calendar, setCalendar] = useState(false);
+  // While an item is dragged on the timeline the page must not scroll under the finger.
+  const [dragging, setDragging] = useState(false);
   const [syncNote, setSyncNote] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Scroll bookkeeping so zooming the timeline keeps the same moment on screen.
@@ -86,6 +87,12 @@ export default function Today() {
     show({ msg: items.length === 1 ? `지웠어요: ${items[0].t}` : `${items.length}개를 지웠어요.`, undo: { date, day: before } });
   };
 
+  const move = async (kind: Kind, x: Item, s: number, e: number) => {
+    const before = structuredClone(day);
+    await editItem(date, kind, x.id, { s, e });
+    show({ msg: `옮겼어요: ${x.t} ${fm(s)}–${fm(e)}`, undo: { date, day: before } });
+  };
+
   const submit = async () => {
     const text = q.trim();
     if (!text || busy) return;
@@ -104,9 +111,10 @@ export default function Today() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior="padding">
-      <WeekStrip selected={date} onPick={setSelected} onOpenCalendar={() => setCalendar(true)} />
+      <WeekStrip selected={date} onPick={setSelected} />
       <ScrollView
         ref={scroll}
+        scrollEnabled={!dragging}
         contentContainerStyle={{ paddingBottom: 24 }}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
@@ -122,6 +130,8 @@ export default function Today() {
               plans={S.plans}
               onPress={(kind, item) => setEdit({ kind, item })}
               onDelete={remove}
+              onMove={move}
+              onDragging={(on) => setDragging(on)}
               onAdd={(kind, s) => setEdit({ kind, isNew: true, item: { id: '', t: '', s, e: s + (kind === 'phone' ? 30 : 60), place: '', tr: '' } })}
               onZoomStep={zoomStep}
             />
@@ -170,8 +180,6 @@ export default function Today() {
           ))}
         </ScrollView>
       </View>
-
-      <CalendarSheet visible={calendar} selected={date} onPick={setSelected} onClose={() => setCalendar(false)} />
       <ItemSheet date={date} target={edit} check={edit ? day.checks[edit.item.id] : undefined} onClose={() => setEdit(null)} onDelete={remove} />
     </KeyboardAvoidingView>
   );

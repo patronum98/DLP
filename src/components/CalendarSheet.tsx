@@ -19,10 +19,7 @@ export function CalendarSheet({ visible, selected, onPick, onClose }: { visible:
   const [y, m] = month.split('-').map(Number);
   const first = new Date(y, m - 1, 1);
   const daysInMonth = new Date(y, m, 0).getDate();
-  const cells: (string | null)[] = [
-    ...Array.from({ length: first.getDay() }, () => null),
-    ...Array.from({ length: daysInMonth }, (_, i) => `${month}-${pad(i + 1)}`),
-  ];
+  const cells: (string | null)[] = [...Array.from({ length: first.getDay() }, () => null), ...Array.from({ length: daysInMonth }, (_, i) => `${month}-${pad(i + 1)}`)];
   while (cells.length % 7) cells.push(null);
   const shift = (n: number) => {
     const d = new Date(y, m - 1 + n, 1);

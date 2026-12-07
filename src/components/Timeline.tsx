@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { usePinchGesture } from 'react-native-gesture-handler';
+import { BottomSheet } from './BottomSheet';
 import { Gesture } from './Gesture';
 
 import { appTotals, lanes, phoneBlocks, type AppUse, type PhoneBlock } from '../lib/layout';
@@ -34,6 +34,8 @@ export function Timeline({
   onPress,
   onAdd,
   onDelete,
+  onMove,
+  onDragging,
   onZoomStep,
 }: {
   day: Day;
@@ -42,8 +44,12 @@ export function Timeline({
   onPress: (k: Kind, x: Item) => void;
   /** Tapping an empty spot in a column: the minute tapped, snapped to the grid. */
   onAdd?: (k: Kind, minute: number) => void;
-  /** Long-press on an item, or "모두 삭제" in a phone block: delete right away (the screen offers undo). */
+  /** "모두 삭제" in a phone block: delete right away (the screen offers undo). */
   onDelete?: (k: Kind, items: Item[]) => void;
+  /** Long-press and drag an item to a new time; called once, on release. */
+  onMove?: (k: Kind, x: Item, s: number, e: number) => void;
+  /** True while an item is being dragged, so the screen can stop scrolling. */
+  onDragging?: (on: boolean) => void;
   onZoomStep?: (ratio: number, focalY: number | null, bodyY: number) => void;
 }) {
   const c = useTheme();
@@ -52,6 +58,10 @@ export function Timeline({
   const zRef = useRef(Z);
   const base = useRef(Z);
   const bodyY = useRef(0);
+  // Long-press drag: which item, where the finger started, how far it has moved (points).
+  const [drag, setDrag] = useState<{ kind: Kind; x: Item; y0: number; dy: number } | null>(null);
+  const dragRef = useRef(drag);
+  dragRef.current = drag;
   const layers = useRef<Partial<Record<Kind, React.ComponentRef<typeof View> | null>>>({});
 
   const apply = (next: number, focal: number | null) => {
@@ -113,6 +123,48 @@ export function Timeline({
     />
   );
 
+  // ---- long-press drag to move ----
+  const dragSnap = Z >= 1.6 ? 5 : 15;
+  /** Where the dragged item would land: same length, start snapped to the grid. */
+  function dragTo(d: { x: Item; dy: number }) {
+    const len = d.x.e - d.x.s;
+    const s = Math.min(48 * 60 - len, Math.max(0, Math.round((d.x.s + d.dy / Z) / dragSnap) * dragSnap));
+    return { s, e: s + len };
+  }
+  function startDrag(kind: Kind, x: Item, pageY: number) {
+    setDrag({ kind, x, y0: pageY, dy: 0 });
+    onDragging?.(true);
+  }
+  function moveDrag(pageY: number) {
+    const d = dragRef.current;
+    if (d) setDrag({ ...d, dy: pageY - d.y0 });
+  }
+  function endDrag(commit: boolean) {
+    const d = dragRef.current;
+    if (!d) return;
+    setDrag(null);
+    onDragging?.(false);
+    const to = dragTo(d);
+    if (commit && to.s !== d.x.s) onMove?.(d.kind, d.x, to.s, to.e);
+  }
+  // Touch events reach this row whichever item holds the touch. A browser also needs pointer events
+  // for a mouse; its touch pointers are left to the touch events, which keep coming after the
+  // browser cancels the pointer for its own panning.
+  type Ev = { nativeEvent: { pageY: number; pointerType?: string } };
+  const touch = {
+    onTouchMove: (e: { nativeEvent: { touches: ArrayLike<{ pageY: number }> } }) => e.nativeEvent.touches.length === 1 && moveDrag(e.nativeEvent.touches[0].pageY),
+    onTouchEnd: () => endDrag(true),
+    onTouchCancel: () => endDrag(false),
+  };
+  const dragHandlers =
+    Platform.OS === 'web'
+      ? {
+          ...touch,
+          onPointerMove: (e: Ev) => e.nativeEvent.pointerType === 'mouse' && moveDrag(e.nativeEvent.pageY),
+          onPointerUp: (e: Ev) => e.nativeEvent.pointerType === 'mouse' && endDrag(true),
+        }
+      : touch;
+
   const column = (kind: 'plan' | 'act') => (
     <View style={[st.col, { borderLeftColor: c.line, height }]}>
       {tapLayer(kind)}
@@ -127,21 +179,23 @@ export function Timeline({
               ? { backgroundColor: 'transparent', borderLeftWidth: 2, borderColor: c.co, borderStyle: 'dashed' as const }
               : { backgroundColor: c.co };
         const ink = kind === 'act' && !x.move ? c.coInk : kind === 'act' ? c.co : c.ink;
-        const sub = [`${fm(x.s)}–${fm(x.e)}`, x.place && !x.move ? `@${x.place}` : ''].filter(Boolean).join(' ');
+        const moving = drag?.x.id === x.id ? dragTo(drag) : null;
+        const sub = [moving ? `${fm(moving.s)}–${fm(moving.e)}` : `${fm(x.s)}–${fm(x.e)}`, x.place && !x.move ? `@${x.place}` : ''].filter(Boolean).join(' ');
         return (
           <Pressable
             key={x.id}
             accessibilityRole="button"
             accessibilityLabel={`${x.t} ${sub}`}
-            accessibilityHint="길게 누르면 삭제"
+            accessibilityHint="길게 누르고 끌면 시간을 옮겨요"
+            delayLongPress={350}
             onPress={() => onPress(kind, x)}
-            onLongPress={() => onDelete?.(kind, [x])}
-            style={[st.item, look, { top: top(x.s) + 1, height: h, left: `${(lane * 100) / n}%`, width: `${100 / n}%` }]}
+            onLongPress={(e) => startDrag(kind, x, e.nativeEvent.pageY)}
+            style={[st.item, look, { top: top(moving ? moving.s : x.s) + 1, height: h, left: `${(lane * 100) / n}%`, width: `${100 / n}%` }, moving && [st.lifted, { borderColor: c.ink }]]}
           >
             <Text numberOfLines={1} style={[st.title, { color: ink, textDecorationLine: ps?.st === 'miss' ? 'line-through' : 'none', paddingRight: ps && ps.st !== 'wait' ? 18 : 0 }]}>
               {x.t}
             </Text>
-            {h > 38 && (
+            {(h > 38 || moving) && (
               <Text numberOfLines={1} style={[st.sub, { color: ink }]}>
                 {sub}
               </Text>
@@ -171,14 +225,16 @@ export function Timeline({
         const rest = b.apps.length - shown.length;
         const maxMin = b.apps[0]?.min || 1;
         const label = b.apps.map((a) => `${a.app} ${dur(a.min)}`).join(', ');
+        const moving = drag?.x.id === b.items[0].id ? dragTo(drag) : null;
         return (
           <Pressable
             key={b.items[0].id}
             accessibilityRole="button"
             accessibilityLabel={`${fm(b.s)}–${fm(b.e)} 폰 사용: ${label}`}
             onPress={() => (b.items.length === 1 ? onPress('phone', b.items[0]) : setBlock(b))}
-            onLongPress={() => (b.items.length === 1 ? onDelete?.('phone', b.items) : setBlock(b))}
-            style={[st.block, { top: top(b.s) + 1, height: h, backgroundColor: c.phTint, borderLeftColor: c.ph }]}
+            delayLongPress={350}
+            onLongPress={(e) => (b.items.length === 1 ? startDrag('phone', b.items[0], e.nativeEvent.pageY) : setBlock(b))}
+            style={[st.block, { top: top(moving ? moving.s : b.s) + 1, height: h, backgroundColor: c.phTint, borderLeftColor: c.ph }, moving && [st.lifted, { borderColor: c.ink }]]}
           >
             {b.apps.length === 1 ? (
               <>
@@ -187,7 +243,7 @@ export function Timeline({
                 </Text>
                 {h > 38 && (
                   <Text numberOfLines={1} style={[st.sub, { color: c.ink }]}>
-                    {fm(b.s)}–{fm(b.e)} · {short(b.apps[0].min)}
+                    {moving ? `${fm(moving.s)}–${fm(moving.e)}` : `${fm(b.s)}–${fm(b.e)}`} · {short(b.apps[0].min)}
                   </Text>
                 )}
               </>
@@ -239,12 +295,12 @@ export function Timeline({
           <Head label="폰" swatch={{ backgroundColor: c.ph }} color={c.ink} flex={0.8} />
         </View>
         <View style={[st.zoomBar, { borderBottomColor: c.line }]}>
-          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>빈 곳 눌러 추가 · 길게 눌러 삭제</Text>
+          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>빈 곳 눌러 추가 · 꾹 눌러 끌면 이동</Text>
           {zoomBtn('−', -1, '축소')}
           {zoomBtn('+', 1, '확대')}
         </View>
         <Gesture gesture={pinch}>
-          <View style={{ flexDirection: 'row', height }} onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)}>
+          <View style={{ flexDirection: 'row', height }} onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)} {...dragHandlers}>
             <View style={{ width: GUTTER }}>
               {ticks
                 .filter((m) => m % labelStep === 0)
@@ -334,55 +390,45 @@ function UsageGrid({ totals, c }: { totals: AppUse[]; c: Theme }) {
 
 /** What is inside one phone box: app totals, then each session, tappable to edit. */
 function BlockSheet({ block, c, onClose, onPick, onDelete }: { block: PhoneBlock | null; c: Theme; onClose: () => void; onPick: (x: Item) => void; onDelete: (items: Item[]) => void }) {
-  const insets = useSafeAreaInsets();
   if (!block) return null;
   const sorted = [...block.items].sort((a, b) => a.s - b.s);
   return (
-    <Modal transparent statusBarTranslucent navigationBarTranslucent animationType="slide" visible onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: '#0006' }} onPress={onClose} accessibilityLabel="닫기" />
-      <View style={[st.bsheet, { backgroundColor: c.bg, paddingBottom: 20 + insets.bottom }]}>
-        <Text style={{ color: c.ink, fontSize: 20, fontWeight: '800' }}>
-          {fm(block.s)}–{fm(block.e)} 폰 사용
-        </Text>
-        <View style={[st.chips, { marginVertical: 12 }]}>
-          {block.apps.map((a) => (
-            <View key={a.app} style={[st.chip, { borderColor: c.ph }]}>
-              <Text style={{ color: c.ink, fontWeight: '700' }}>{a.app}</Text>
-              <Text style={{ color: c.ph, fontWeight: '800' }}>{dur(a.min)}</Text>
-            </View>
-          ))}
-        </View>
-        <ScrollView style={{ maxHeight: 300 }}>
-          {sorted.map((x) => (
-            <Pressable
-              key={x.id}
-              accessibilityRole="button"
-              onPress={() => onPick(x)}
-              onLongPress={() => onDelete([x])}
-              style={({ pressed }) => [st.row, { borderBottomColor: c.line, opacity: pressed ? 0.6 : 1 }]}
-            >
-              <Text style={{ color: c.mute, width: 104, fontVariant: ['tabular-nums'] }}>
-                {fm(x.s)}–{fm(x.e)}
-              </Text>
-              <Text numberOfLines={1} style={{ color: c.ink, flex: 1, fontWeight: '600' }}>
-                {x.t}
-              </Text>
-              <Text style={{ color: c.mute }}>{dur(x.e - x.s)} ›</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
-          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>누르면 고치기, 길게 누르면 삭제</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => onDelete(sorted)}
-            style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 10, backgroundColor: c.ph, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
-          >
-            <Text style={{ color: '#fff', fontWeight: '700' }}>모두 삭제 ({sorted.length})</Text>
-          </Pressable>
-        </View>
+    <BottomSheet onClose={onClose}>
+      <Text style={{ color: c.ink, fontSize: 20, fontWeight: '800' }}>
+        {fm(block.s)}–{fm(block.e)} 폰 사용
+      </Text>
+      <View style={[st.chips, { marginVertical: 12 }]}>
+        {block.apps.map((a) => (
+          <View key={a.app} style={[st.chip, { borderColor: c.ph }]}>
+            <Text style={{ color: c.ink, fontWeight: '700' }}>{a.app}</Text>
+            <Text style={{ color: c.ph, fontWeight: '800' }}>{dur(a.min)}</Text>
+          </View>
+        ))}
       </View>
-    </Modal>
+      <ScrollView style={{ maxHeight: 300 }}>
+        {sorted.map((x) => (
+          <Pressable key={x.id} accessibilityRole="button" onPress={() => onPick(x)} style={({ pressed }) => [st.row, { borderBottomColor: c.line, opacity: pressed ? 0.6 : 1 }]}>
+            <Text style={{ color: c.mute, width: 104, fontVariant: ['tabular-nums'] }}>
+              {fm(x.s)}–{fm(x.e)}
+            </Text>
+            <Text numberOfLines={1} style={{ color: c.ink, flex: 1, fontWeight: '600' }}>
+              {x.t}
+            </Text>
+            <Text style={{ color: c.mute }}>{dur(x.e - x.s)} ›</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
+        <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>누르면 고치거나 지울 수 있어요</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onDelete(sorted)}
+          style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 10, backgroundColor: c.ph, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
+        >
+          <Text style={{ color: '#fff', fontWeight: '700' }}>모두 삭제 ({sorted.length})</Text>
+        </Pressable>
+      </View>
+    </BottomSheet>
   );
 }
 
@@ -412,6 +458,7 @@ const st = StyleSheet.create({
   mark: { position: 'absolute', top: 3, right: 3, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   markText: { fontSize: 11, fontWeight: '800' },
   now: { position: 'absolute', right: 0, height: 2 },
+  lifted: { zIndex: 10, elevation: 6, borderWidth: 2, opacity: 0.92, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
   block: { position: 'absolute', left: 2, right: 2, borderRadius: 7, borderLeftWidth: 3, padding: 3, overflow: 'hidden' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 3 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -422,7 +469,6 @@ const st = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   square: { width: '31.5%', aspectRatio: 1, borderWidth: 1, borderRadius: 10, padding: 8, justifyContent: 'space-between' },
   squareBar: { height: 4, borderRadius: 2, overflow: 'hidden' },
-  bsheet: { padding: 20, paddingBottom: 34, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
   chip: { flexDirection: 'row', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth },
 });

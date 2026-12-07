@@ -23,23 +23,55 @@ function Symbol({ name, accent }: { name: string; accent: string }) {
   const w = '#fff';
   switch (name) {
     case 'book':
-      return <><Path d="M-34 -24h30a6 6 0 0 1 4 2 6 6 0 0 1 4-2h30v46H4a6 6 0 0 0-4 2 6 6 0 0 0-4-2h-30z" fill={w} /><Path d="M0 -22v46" stroke="#0003" strokeWidth={2} /></>;
+      return (
+        <>
+          <Path d="M-34 -24h30a6 6 0 0 1 4 2 6 6 0 0 1 4-2h30v46H4a6 6 0 0 0-4 2 6 6 0 0 0-4-2h-30z" fill={w} />
+          <Path d="M0 -22v46" stroke="#0003" strokeWidth={2} />
+        </>
+      );
     case 'cup':
-      return <><Path d="M-26 -18h44v26a22 22 0 0 1-44 0z" fill={w} /><Path d="M18 -10a12 12 0 0 1 0 22" fill="none" stroke={w} strokeWidth={6} /><Path d="M-12 -32q4 -6 0 -12M2 -32q4 -6 0 -12" stroke={w} strokeWidth={3} fill="none" /></>;
+      return (
+        <>
+          <Path d="M-26 -18h44v26a22 22 0 0 1-44 0z" fill={w} />
+          <Path d="M18 -10a12 12 0 0 1 0 22" fill="none" stroke={w} strokeWidth={6} />
+          <Path d="M-12 -32q4 -6 0 -12M2 -32q4 -6 0 -12" stroke={w} strokeWidth={3} fill="none" />
+        </>
+      );
     case 'dumbbell':
-      return <><Rect x={-30} y={-4} width={60} height={8} rx={3} fill={w} /><Rect x={-42} y={-20} width={12} height={40} rx={4} fill={w} /><Rect x={30} y={-20} width={12} height={40} rx={4} fill={w} /></>;
+      return (
+        <>
+          <Rect x={-30} y={-4} width={60} height={8} rx={3} fill={w} />
+          <Rect x={-42} y={-20} width={12} height={40} rx={4} fill={w} />
+          <Rect x={30} y={-20} width={12} height={40} rx={4} fill={w} />
+        </>
+      );
     case 'heart':
       return <Path d="M0 26C-40 0-30-34 0-16 30-34 40 0 0 26z" fill={w} />;
     case 'phone':
-      return <><Rect x={-20} y={-34} width={40} height={68} rx={8} fill={w} /><Rect x={-14} y={-26} width={28} height={48} rx={3} fill={accent} /></>;
+      return (
+        <>
+          <Rect x={-20} y={-34} width={40} height={68} rx={8} fill={w} />
+          <Rect x={-14} y={-26} width={28} height={48} rx={3} fill={accent} />
+        </>
+      );
     case 'shoe':
       return <Path d="M-36 14v-24l20 2 10 10 30 4q10 2 10 10v4z" fill={w} />;
     case 'pen':
-      return <><Path d="M-30 28l8-22 40-40 14 14-40 40z" fill={w} /><Path d="M-30 28l8-22 14 14z" fill="#0003" /></>;
+      return (
+        <>
+          <Path d="M-30 28l8-22 40-40 14 14-40 40z" fill={w} />
+          <Path d="M-30 28l8-22 14 14z" fill="#0003" />
+        </>
+      );
     case 'moon':
       return <Path d="M10-30a32 32 0 1 0 20 54 26 26 0 1 1-20-54z" fill={w} />;
     case 'leaf':
-      return <><Path d="M-30 26C-30-10 0-30 32-30 32 6 10 26-30 26z" fill={w} /><Path d="M-30 26L20-20" stroke="#0003" strokeWidth={2} /></>;
+      return (
+        <>
+          <Path d="M-30 26C-30-10 0-30 32-30 32 6 10 26-30 26z" fill={w} />
+          <Path d="M-30 26L20-20" stroke="#0003" strokeWidth={2} />
+        </>
+      );
     default:
       return <Path d="M0-34l10 22 24 2-18 16 6 24L0 18l-22 12 6-24-18-16 24-2z" fill={w} />;
   }
@@ -70,7 +102,12 @@ export function PortraitCard({ p }: { p: Portrait }) {
       );
     }
   }
-  if (p.weather === 'rain') for (let i = 0; i < 60; i++) { const x = r() * 400; const y = r() * 200; sky.push(<Line key={`r${i}`} x1={x} y1={y} x2={x - 4} y2={y + 12} stroke="#dfe7f5" strokeWidth={1.4} opacity={0.7} />); }
+  if (p.weather === 'rain')
+    for (let i = 0; i < 60; i++) {
+      const x = r() * 400;
+      const y = r() * 200;
+      sky.push(<Line key={`r${i}`} x1={x} y1={y} x2={x - 4} y2={y + 12} stroke="#dfe7f5" strokeWidth={1.4} opacity={0.7} />);
+    }
   if (p.weather === 'snow') for (let i = 0; i < 70; i++) sky.push(<Circle key={`f${i}`} cx={r() * 400} cy={r() * 210} r={1 + r() * 2} fill="#fff" />);
 
   return (

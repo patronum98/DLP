@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { addItem, editItem } from '../lib/commands';
 import { updateDay } from '../lib/store';
 import { fm, hm } from '../lib/time';
 import { NAME, type Check, type Item, type Kind } from '../lib/types';
+import { BottomSheet } from './BottomSheet';
 import { useTheme } from './theme';
 
 const CHECK_ORDER: (Check | '')[] = ['', 'done', 'part', 'miss'];
@@ -26,8 +26,6 @@ export function ItemSheet({
   onDelete: (kind: Kind, items: Item[]) => void;
 }) {
   const c = useTheme();
-  // The app draws under the system navigation bar, so lift the buttons above it.
-  const insets = useSafeAreaInsets();
   const [t, setT] = useState('');
   const [s, setS] = useState('');
   const [e, setE] = useState('');
@@ -83,55 +81,52 @@ export function ItemSheet({
   );
 
   return (
-    <Modal transparent statusBarTranslucent navigationBarTranslucent animationType="slide" visible onRequestClose={onClose}>
-      <Pressable style={st.scrim} onPress={onClose} accessibilityLabel="닫기" />
-      <KeyboardAvoidingView behavior="padding" style={[st.sheet, { backgroundColor: c.bg, paddingBottom: 20 + insets.bottom }]}>
-        <Text style={[st.h, { color: c.ink }]}>{isNew ? `${fm(item.s)}에 추가` : `${NAME[kind]} 고치기${item.auto ? ' · 자동 기록' : ''}`}</Text>
-        {isNew && (
-          <View style={[st.row, { marginBottom: 2 }]}>
-            {(['plan', 'act', 'phone'] as const).map((k) => (
-              <Pressable
-                key={k}
-                accessibilityRole="button"
-                accessibilityState={{ selected: k === kind }}
-                onPress={() => setKindSel(k)}
-                style={[st.seg, { borderColor: k === kind ? c.co : c.line, backgroundColor: k === kind ? c.co : 'transparent' }]}
-              >
-                <Text style={{ color: k === kind ? c.coInk : c.ink, fontWeight: '700' }}>{NAME[k]}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-        {field('내용', t, setT, isNew ? { autoFocus: true, placeholder: kind === 'phone' ? '예: 유튜브' : '예: 운동', returnKeyType: 'done' } : undefined, false)}
+    <BottomSheet onClose={onClose} style={{ gap: 4 }}>
+      <Text style={[st.h, { color: c.ink }]}>{isNew ? `${fm(item.s)}에 추가` : `${NAME[kind]} 고치기${item.auto ? ' · 자동 기록' : ''}`}</Text>
+      {isNew && (
+        <View style={[st.row, { marginBottom: 2 }]}>
+          {(['plan', 'act', 'phone'] as const).map((k) => (
+            <Pressable
+              key={k}
+              accessibilityRole="button"
+              accessibilityState={{ selected: k === kind }}
+              onPress={() => setKindSel(k)}
+              style={[st.seg, { borderColor: k === kind ? c.co : c.line, backgroundColor: k === kind ? c.co : 'transparent' }]}
+            >
+              <Text style={{ color: k === kind ? c.coInk : c.ink, fontWeight: '700' }}>{NAME[k]}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {field('내용', t, setT, isNew ? { autoFocus: true, placeholder: kind === 'phone' ? '예: 유튜브' : '예: 운동', returnKeyType: 'done' } : undefined, false)}
+      <View style={st.row}>
+        {field('시작', s, setS, { keyboardType: 'numbers-and-punctuation', placeholder: '15:00' })}
+        {field('끝', e, setE, { keyboardType: 'numbers-and-punctuation', placeholder: '16:00' })}
+      </View>
+      {kind !== 'phone' && (
         <View style={st.row}>
-          {field('시작', s, setS, { keyboardType: 'numbers-and-punctuation', placeholder: '15:00' })}
-          {field('끝', e, setE, { keyboardType: 'numbers-and-punctuation', placeholder: '16:00' })}
+          {field('장소', place, setPlace, { placeholder: '예: 헬스장' })}
+          {field('교통', tr, setTr, { placeholder: '예: 버스' })}
         </View>
-        {kind !== 'phone' && (
-          <View style={st.row}>
-            {field('장소', place, setPlace, { placeholder: '예: 헬스장' })}
-            {field('교통', tr, setTr, { placeholder: '예: 버스' })}
-          </View>
+      )}
+      {!!err && <Text style={{ color: c.ph, marginTop: 8 }}>{err}</Text>}
+      <View style={st.acts}>
+        {!isNew && (
+          <Btn
+            label="삭제"
+            bg={c.ph}
+            fg="#fff"
+            onPress={async () => {
+              onClose();
+              onDelete(kind, [item]);
+            }}
+          />
         )}
-        {!!err && <Text style={{ color: c.ph, marginTop: 8 }}>{err}</Text>}
-        <View style={st.acts}>
-          {!isNew && (
-            <Btn
-              label="삭제"
-              bg={c.ph}
-              fg="#fff"
-              onPress={async () => {
-                onClose();
-                onDelete(kind, [item]);
-              }}
-            />
-          )}
-          {kind === 'plan' && !isNew && <Btn label={`체크: ${CHECK_LABEL[check ?? '']}`} bg={c.soft} fg={c.ink} onPress={cycleCheck} />}
-          <View style={{ flex: 1 }} />
-          <Btn label={isNew ? '추가' : '저장'} bg={c.co} fg={c.coInk} onPress={save} />
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        {kind === 'plan' && !isNew && <Btn label={`체크: ${CHECK_LABEL[check ?? '']}`} bg={c.soft} fg={c.ink} onPress={cycleCheck} />}
+        <View style={{ flex: 1 }} />
+        <Btn label={isNew ? '추가' : '저장'} bg={c.co} fg={c.coInk} onPress={save} />
+      </View>
+    </BottomSheet>
   );
 }
 
@@ -144,8 +139,6 @@ function Btn({ label, bg, fg, onPress }: { label: string; bg: string; fg: string
 }
 
 const st = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: '#0006' },
-  sheet: { padding: 20, paddingBottom: 34, borderTopLeftRadius: 18, borderTopRightRadius: 18, gap: 4 },
   h: { fontSize: 20, fontWeight: '800', marginBottom: 6 },
   label: { fontSize: 14, fontWeight: '700', marginTop: 10, marginBottom: 6 },
   input: { height: 46, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
