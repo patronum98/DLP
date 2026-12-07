@@ -51,8 +51,9 @@ export function ItemSheet({ date, target, check, onClose }: { date: string; targ
       else delete d.checks[item.id];
     });
 
-  const field = (label: string, value: string, set: (v: string) => void, extra?: object) => (
-    <View style={{ flex: 1 }}>
+  // Only fields that share a row stretch; a lone field must keep its own height or the rows overlap.
+  const field = (label: string, value: string, set: (v: string) => void, extra?: object, inRow = true) => (
+    <View style={inRow ? { flex: 1 } : undefined}>
       <Text style={[st.label, { color: c.ink }]}>{label}</Text>
       <TextInput value={value} onChangeText={set} style={[st.input, { borderColor: c.line, color: c.ink }]} placeholderTextColor={c.mute} {...extra} />
     </View>
@@ -65,7 +66,7 @@ export function ItemSheet({ date, target, check, onClose }: { date: string; targ
         <Text style={[st.h, { color: c.ink }]}>
           {NAME[kind]} 고치기{item.auto ? ' · 자동 기록' : ''}
         </Text>
-        {field('내용', t, setT)}
+        {field('내용', t, setT, undefined, false)}
         <View style={st.row}>
           {field('시작', s, setS, { keyboardType: 'numbers-and-punctuation', placeholder: '15:00' })}
           {field('끝', e, setE, { keyboardType: 'numbers-and-punctuation', placeholder: '16:00' })}
@@ -78,7 +79,15 @@ export function ItemSheet({ date, target, check, onClose }: { date: string; targ
         )}
         {!!err && <Text style={{ color: c.ph, marginTop: 8 }}>{err}</Text>}
         <View style={st.acts}>
-          <Btn label="삭제" bg={c.ph} fg="#fff" onPress={async () => { await deleteItem(date, kind, item.id); onClose(); }} />
+          <Btn
+            label="삭제"
+            bg={c.ph}
+            fg="#fff"
+            onPress={async () => {
+              await deleteItem(date, kind, item.id);
+              onClose();
+            }}
+          />
           {kind === 'plan' && <Btn label={`체크: ${CHECK_LABEL[check ?? '']}`} bg={c.soft} fg={c.ink} onPress={cycleCheck} />}
           <View style={{ flex: 1 }} />
           <Btn label="저장" bg={c.co} fg={c.coInk} onPress={save} />

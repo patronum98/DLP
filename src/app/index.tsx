@@ -1,6 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+// Gesture-handler's ScrollView lets a pinch on the timeline take over from scrolling.
+import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarSheet } from '../components/CalendarSheet';
@@ -15,7 +17,18 @@ import { syncDay } from '../lib/sync';
 import { addDays, fm, fromYmd, today, WEEKDAY } from '../lib/time';
 import type { Day, Item, Kind } from '../lib/types';
 
-const EXAMPLES = ['3시 운동 @헬스장 버스', '오전 10시-12시 회의 @회사', '실제 2시-4시 공부 @도서관', '폰 10시 유튜브 40분', '운동 완료', '독서 못함', '운동 5시로 변경', '3시 운동 삭제', '내일 9시 병원', '메모 우유 사기'];
+const EXAMPLES = [
+  '3시 운동 @헬스장 버스',
+  '오전 10시-12시 회의 @회사',
+  '실제 2시-4시 공부 @도서관',
+  '폰 10시 유튜브 40분',
+  '운동 완료',
+  '독서 못함',
+  '운동 5시로 변경',
+  '3시 운동 삭제',
+  '내일 9시 병원',
+  '메모 우유 사기',
+];
 
 export default function Today() {
   const c = useTheme();
@@ -29,6 +42,18 @@ export default function Today() {
   const [calendar, setCalendar] = useState(false);
   const [syncNote, setSyncNote] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Scroll bookkeeping so zooming the timeline keeps the same moment on screen.
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollY = useRef(0);
+  const viewH = useRef(0);
+  const outerY = useRef(0);
+  const innerY = useRef(0);
+  const zoomStep = (ratio: number, focal: number | null, bodyY: number) => {
+    const fy = focal ?? Math.max(0, scrollY.current + viewH.current / 2 - outerY.current - innerY.current - bodyY);
+    const y = Math.max(0, scrollY.current + fy * (ratio - 1));
+    scrollY.current = y;
+    requestAnimationFrame(() => scroll.current?.scrollTo({ y, animated: false }));
+  };
 
   const S = stats(day, date);
 
@@ -72,7 +97,14 @@ export default function Today() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior="padding">
-      <ScrollView contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={{ paddingBottom: 24 }}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
+        onLayout={(e) => (viewH.current = e.nativeEvent.layout.height)}
+      >
         <View style={[st.band, { backgroundColor: c.band, paddingTop: insets.top + 14 }]}>
           <View style={st.bandRow}>
             <View style={{ flex: 1 }}>
@@ -109,9 +141,11 @@ export default function Today() {
           </View>
         </View>
 
-        <View style={{ padding: 16 }}>
+        <View style={{ padding: 16 }} onLayout={(e) => (outerY.current = e.nativeEvent.layout.y)}>
           {!!syncNote && <Text style={[st.note, { color: c.mute }]}>{syncNote}</Text>}
-          <Timeline day={day} date={date} plans={S.plans} onPress={(kind, item) => setEdit({ kind, item })} />
+          <View onLayout={(e) => (innerY.current = e.nativeEvent.layout.y)}>
+            <Timeline day={day} date={date} plans={S.plans} onPress={(kind, item) => setEdit({ kind, item })} onZoomStep={zoomStep} />
+          </View>
         </View>
       </ScrollView>
 

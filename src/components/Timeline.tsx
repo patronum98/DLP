@@ -1,48 +1,68 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { GestureDetector, usePinchGesture } from 'react-native-gesture-handler';
 
-import { pad, fm, nowMin } from '../lib/time';
+import { appTotals, lanes, phoneBlocks, type AppUse, type PhoneBlock } from '../lib/layout';
 import type { PlanStatus } from '../lib/stats';
+import { dur, fm, nowMin, pad } from '../lib/time';
 import type { Day, Item, Kind } from '../lib/types';
-import { useTheme } from './theme';
+import { useTheme, type Theme } from './theme';
 
-/** One hour is this many points tall. */
-const PX = 1.0;
-const GUTTER = 40;
-
-type Placed = { x: Item; lane: number; lanes: number };
-
-/** Side-by-side lanes only inside a cluster of overlapping items, so one overlap does not narrow the whole column. */
-function lanes(list: Item[]): Placed[] {
-  const sorted = [...list].sort((a, b) => a.s - b.s);
-  const out: Placed[] = [];
-  let group: Placed[] = [];
-  let ends: number[] = [];
-  let groupEnd = -1;
-  const flush = () => {
-    for (const g of group) g.lanes = ends.length;
-    out.push(...group);
-    group = [];
-    ends = [];
-  };
-  for (const x of sorted) {
-    if (group.length && x.s >= groupEnd) flush();
-    let lane = ends.findIndex((e) => e <= x.s);
-    if (lane < 0) {
-      lane = ends.length;
-      ends.push(0);
-    }
-    ends[lane] = x.e;
-    groupEnd = group.length ? Math.max(groupEnd, x.e) : x.e;
-    group.push({ x, lane, lanes: 1 });
-  }
-  flush();
-  return out;
-}
+const GUTTER = 44;
+/** Shortest box, in points, so a 3-minute item still has room for its name. */
+const MIN_BOX = 24;
+/** Zoom is points per minute. 1 shows an hour as 60 points. */
+const ZOOM_MIN = 0.7;
+const ZOOM_MAX = 6;
+const STEPS = [0.7, 1, 1.6, 2.5, 4, 6];
+const clamp = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+/** Kept across screen switches for the life of the app. */
+let lastZoom = 1;
 
 const MARK = { done: '✓', part: '△', miss: '✕' } as const;
 
-export function Timeline({ day, date, plans, onPress }: { day: Day; date: string; plans: PlanStatus[]; onPress: (k: Kind, x: Item) => void }) {
+/**
+ * `onZoomStep(ratio, focalY)` lets the screen keep the pinched spot under the fingers:
+ * focalY is in timeline-body points before the change, or null when a button was used.
+ */
+export function Timeline({
+  day,
+  date,
+  plans,
+  onPress,
+  onZoomStep,
+}: {
+  day: Day;
+  date: string;
+  plans: PlanStatus[];
+  onPress: (k: Kind, x: Item) => void;
+  onZoomStep?: (ratio: number, focalY: number | null, bodyY: number) => void;
+}) {
   const c = useTheme();
+  const [Z, setZ] = useState(lastZoom);
+  const [block, setBlock] = useState<PhoneBlock | null>(null);
+  const zRef = useRef(Z);
+  const base = useRef(Z);
+  const bodyY = useRef(0);
+
+  const apply = (next: number, focal: number | null) => {
+    const z = clamp(next);
+    const ratio = z / zRef.current;
+    if (Math.abs(ratio - 1) < 0.001) return;
+    onZoomStep?.(ratio, focal, bodyY.current);
+    zRef.current = z;
+    lastZoom = z;
+    setZ(z);
+  };
+
+  const pinch = usePinchGesture({
+    runOnJS: true,
+    onActivate: () => {
+      base.current = zRef.current;
+    },
+    onUpdate: (e) => apply(base.current * e.scale, e.focalY),
+  });
+
   const all = [...day.plan, ...day.act, ...day.phone];
   let h0 = 6;
   let h1 = 24;
@@ -50,27 +70,33 @@ export function Timeline({ day, date, plans, onPress }: { day: Day; date: string
     h0 = Math.min(h0, Math.floor(x.s / 60));
     h1 = Math.max(h1, Math.ceil(x.e / 60));
   }
-  const top = (m: number) => (m - h0 * 60) * PX;
-  const height = (h1 - h0) * 60 * PX;
+  const top = (m: number) => (m - h0 * 60) * Z;
+  const height = (h1 - h0) * 60 * Z;
   const now = nowMin(date);
-  const hours = Array.from({ length: h1 - h0 + 1 }, (_, i) => h0 + i);
+  const minLen = MIN_BOX / Z;
 
-  const column = (kind: Kind) => (
+  // Finer grid as you zoom in: every hour, then half hour, quarter hour, five minutes.
+  const step = Z >= 4 ? 5 : Z >= 2.5 ? 15 : Z >= 1.6 ? 30 : 60;
+  const labelStep = Z >= 4 ? 15 : step;
+  const ticks: number[] = [];
+  for (let m = h0 * 60; m <= h1 * 60; m += step) ticks.push(m);
+
+  const rules = ticks.map((m) => (
+    <View key={m} style={[st.rule, { top: top(m), borderTopColor: c.line, opacity: m % 60 === 0 ? 1 : m % 15 === 0 ? 0.6 : 0.3 }]} />
+  ));
+
+  const column = (kind: 'plan' | 'act') => (
     <View style={[st.col, { borderLeftColor: c.line, height }]}>
-      {hours.map((h) => (
-        <View key={h} style={[st.rule, { top: top(h * 60), borderTopColor: c.line }]} />
-      ))}
-      {lanes(day[kind]).map(({ x, lane, lanes: n }) => {
-        const h = Math.max(22, (x.e - x.s) * PX - 2);
+      {rules}
+      {lanes(day[kind], minLen).map(({ x, lane, lanes: n }) => {
+        const h = Math.max(MIN_BOX, (x.e - x.s) * Z) - 2;
         const ps = kind === 'plan' ? plans.find((p) => p.id === x.id) : undefined;
         const look =
           kind === 'plan'
             ? { backgroundColor: c.coTint, borderColor: c.co, borderWidth: 1.5, borderStyle: ps?.st === 'miss' ? ('dashed' as const) : ('solid' as const), opacity: ps?.st === 'miss' ? 0.6 : 1 }
-            : kind === 'act'
-              ? x.move
-                ? { backgroundColor: 'transparent', borderLeftWidth: 2, borderColor: c.co, borderStyle: 'dashed' as const }
-                : { backgroundColor: c.co }
-              : { backgroundColor: c.phTint, borderLeftWidth: 4, borderLeftColor: c.ph };
+            : x.move
+              ? { backgroundColor: 'transparent', borderLeftWidth: 2, borderColor: c.co, borderStyle: 'dashed' as const }
+              : { backgroundColor: c.co };
         const ink = kind === 'act' && !x.move ? c.coInk : kind === 'act' ? c.co : c.ink;
         const sub = [`${fm(x.s)}–${fm(x.e)}`, x.place && !x.move ? `@${x.place}` : ''].filter(Boolean).join(' ');
         return (
@@ -84,7 +110,7 @@ export function Timeline({ day, date, plans, onPress }: { day: Day; date: string
             <Text numberOfLines={1} style={[st.title, { color: ink, textDecorationLine: ps?.st === 'miss' ? 'line-through' : 'none', paddingRight: ps && ps.st !== 'wait' ? 18 : 0 }]}>
               {x.t}
             </Text>
-            {h > 36 && (
+            {h > 38 && (
               <Text numberOfLines={1} style={[st.sub, { color: ink }]}>
                 {sub}
               </Text>
@@ -100,30 +126,213 @@ export function Timeline({ day, date, plans, onPress }: { day: Day; date: string
     </View>
   );
 
+  // Phone: nearby sessions share one box, drawn as small app tiles.
+  const TILE = 30;
+  const phone = (
+    <View style={[st.col, { borderLeftColor: c.line, height }]}>
+      {rules}
+      {phoneBlocks(day.phone, Z >= 2.5 ? 0 : 12 / Z, minLen).map((b) => {
+        const h = Math.max(MIN_BOX, (b.e - b.s) * Z) - 2;
+        const rows = Math.max(1, Math.floor((h - 4) / (TILE + 3)));
+        const fit = rows * 2;
+        const shown = b.apps.length > fit ? b.apps.slice(0, fit - 1) : b.apps;
+        const rest = b.apps.length - shown.length;
+        const maxMin = b.apps[0]?.min || 1;
+        const label = b.apps.map((a) => `${a.app} ${dur(a.min)}`).join(', ');
+        return (
+          <Pressable
+            key={b.items[0].id}
+            accessibilityRole="button"
+            accessibilityLabel={`${fm(b.s)}–${fm(b.e)} 폰 사용: ${label}`}
+            onPress={() => (b.items.length === 1 ? onPress('phone', b.items[0]) : setBlock(b))}
+            style={[st.block, { top: top(b.s) + 1, height: h, backgroundColor: c.phTint, borderLeftColor: c.ph }]}
+          >
+            {b.apps.length === 1 ? (
+              <>
+                <Text numberOfLines={1} style={[st.title, { color: c.ink }]}>
+                  {b.apps[0].app}
+                </Text>
+                {h > 38 && (
+                  <Text numberOfLines={1} style={[st.sub, { color: c.ink }]}>
+                    {fm(b.s)}–{fm(b.e)} · {short(b.apps[0].min)}
+                  </Text>
+                )}
+              </>
+            ) : h < TILE + 4 ? (
+              <Text numberOfLines={1} style={[st.tiny, { color: c.ink }]}>
+                {b.apps[0].app}
+                {b.apps.length > 1 ? ` +${b.apps.length - 1}` : ''}
+              </Text>
+            ) : (
+              <View style={st.tiles}>
+                {shown.map((a) => (
+                  <AppTile key={a.app} a={a} share={a.min / maxMin} c={c} size={TILE} />
+                ))}
+                {rest > 0 && (
+                  <View style={[st.tile, { height: TILE, backgroundColor: c.bg }]}>
+                    <Text style={[st.tileMin, { color: c.mute }]}>+{rest}</Text>
+                  </View>
+                )}
+              </View>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
+  const totals = appTotals(day.phone);
+  const zoomBtn = (label: string, dir: 1 | -1, a11y: string) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      onPress={() => {
+        const next = dir > 0 ? STEPS.find((s) => s > Z + 0.01) : [...STEPS].reverse().find((s) => s < Z - 0.01);
+        if (next) apply(next, null);
+      }}
+      style={({ pressed }) => [st.zoomBtn, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
+    >
+      <Text style={{ color: c.ink, fontSize: 18, fontWeight: '700' }}>{label}</Text>
+    </Pressable>
+  );
+
   return (
-    <View style={[st.sheet, { borderColor: c.line }]}>
-      <View style={[st.heads, { borderBottomColor: c.line, backgroundColor: c.bg }]}>
-        <View style={{ width: GUTTER }} />
-        <Head label="계획" swatch={{ borderWidth: 1.5, borderColor: c.co, backgroundColor: c.coTint }} color={c.ink} flex={1} />
-        <Head label="실제" swatch={{ backgroundColor: c.co }} color={c.ink} flex={1} />
-        <Head label="폰" swatch={{ backgroundColor: c.ph }} color={c.ink} flex={0.62} />
-      </View>
-      <View style={{ flexDirection: 'row', height }}>
-        <View style={{ width: GUTTER }}>
-          {hours.map((h) => (
-            <Text key={h} style={[st.hour, { top: top(h * 60) - (h === h0 ? 0 : 8), color: c.mute }]}>
-              {pad(h % 24)}
-            </Text>
-          ))}
+    <View style={{ gap: 14 }}>
+      <View style={[st.sheet, { borderColor: c.line }]}>
+        <View style={[st.heads, { borderBottomColor: c.line, backgroundColor: c.bg }]}>
+          <View style={{ width: GUTTER }} />
+          <Head label="계획" swatch={{ borderWidth: 1.5, borderColor: c.co, backgroundColor: c.coTint }} color={c.ink} flex={1} />
+          <Head label="실제" swatch={{ backgroundColor: c.co }} color={c.ink} flex={1} />
+          <Head label="폰" swatch={{ backgroundColor: c.ph }} color={c.ink} flex={0.8} />
         </View>
-        <View style={{ flex: 1 }}>{column('plan')}</View>
-        <View style={{ flex: 1 }}>{column('act')}</View>
-        <View style={{ flex: 0.62 }}>{column('phone')}</View>
-        {now > h0 * 60 && now < h1 * 60 && (
-          <View pointerEvents="none" style={[st.now, { top: top(now), left: GUTTER, backgroundColor: c.ph }]} />
-        )}
+        <View style={[st.zoomBar, { borderBottomColor: c.line }]}>
+          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>두 손가락으로 벌리면 확대돼요 · {step === 60 ? '1시간' : `${step}분`} 간격</Text>
+          {zoomBtn('−', -1, '축소')}
+          {zoomBtn('+', 1, '확대')}
+        </View>
+        <GestureDetector gesture={pinch}>
+          <View style={{ flexDirection: 'row', height }} onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)}>
+            <View style={{ width: GUTTER }}>
+              {ticks
+                .filter((m) => m % labelStep === 0)
+                .map((m) => {
+                  const hour = m % 60 === 0;
+                  return (
+                    <Text
+                      key={m}
+                      style={[st.hour, { top: top(m) - (m === h0 * 60 ? 0 : 8), color: c.mute, fontSize: hour ? 12 : 10, fontWeight: hour ? '600' : '400' }]}
+                    >
+                      {hour ? pad(Math.floor(m / 60) % 24) : `:${pad(m % 60)}`}
+                    </Text>
+                  );
+                })}
+            </View>
+            <View style={{ flex: 1 }}>{column('plan')}</View>
+            <View style={{ flex: 1 }}>{column('act')}</View>
+            <View style={{ flex: 0.8 }}>{phone}</View>
+            {now > h0 * 60 && now < h1 * 60 && <View pointerEvents="none" style={[st.now, { top: top(now), left: GUTTER, backgroundColor: c.ph }]} />}
+          </View>
+        </GestureDetector>
+      </View>
+
+      {totals.length > 0 && <UsageGrid totals={totals} c={c} />}
+
+      <BlockSheet
+        block={block}
+        c={c}
+        onClose={() => setBlock(null)}
+        onPick={(x) => {
+          setBlock(null);
+          onPress('phone', x);
+        }}
+      />
+    </View>
+  );
+}
+
+function AppTile({ a, share, c, size }: { a: AppUse; share: number; c: Theme; size: number }) {
+  return (
+    <View style={[st.tile, { height: size, backgroundColor: c.bg, borderColor: c.ph, borderWidth: share > 0.5 ? 1.5 : StyleSheet.hairlineWidth }]}>
+      <Text numberOfLines={1} style={[st.tileName, { color: c.ink }]}>
+        {a.app}
+      </Text>
+      <Text numberOfLines={1} style={[st.tileMin, { color: c.ph }]}>
+        {short(a.min)}
+      </Text>
+    </View>
+  );
+}
+
+/** Fits a 30-point tile: 62분 rather than 1시간 2분. */
+const short = (m: number) => `${Math.round(m)}분`;
+
+/** The day's phone use per app, one square each, most used first. */
+function UsageGrid({ totals, c }: { totals: AppUse[]; c: Theme }) {
+  const sum = totals.reduce((n, a) => n + a.min, 0);
+  const max = totals[0].min || 1;
+  return (
+    <View style={[st.sheet, { borderColor: c.line, padding: 14 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 }}>
+        <Text style={{ color: c.ink, fontSize: 16, fontWeight: '800' }}>앱별 사용량</Text>
+        <Text style={{ color: c.mute, fontSize: 13 }}>
+          총 {dur(sum)} · 앱 {totals.length}개
+        </Text>
+      </View>
+      <View style={st.grid}>
+        {totals.map((a) => (
+          <View key={a.app} accessibilityLabel={`${a.app} ${dur(a.min)}, ${a.count}번`} style={[st.square, { borderColor: c.line, backgroundColor: c.bg }]}>
+            <Text numberOfLines={1} style={{ color: c.ink, fontSize: 13, fontWeight: '700' }}>
+              {a.app}
+            </Text>
+            <Text style={{ color: c.ph, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{dur(a.min)}</Text>
+            <Text style={{ color: c.mute, fontSize: 11 }}>
+              {a.count}번 · {sum ? Math.round((a.min / sum) * 100) : 0}%
+            </Text>
+            <View style={[st.squareBar, { backgroundColor: c.soft }]}>
+              <View style={{ width: `${Math.max(4, Math.round((a.min / max) * 100))}%`, height: '100%', backgroundColor: c.ph, borderRadius: 2 }} />
+            </View>
+          </View>
+        ))}
       </View>
     </View>
+  );
+}
+
+/** What is inside one phone box: app totals, then each session, tappable to edit. */
+function BlockSheet({ block, c, onClose, onPick }: { block: PhoneBlock | null; c: Theme; onClose: () => void; onPick: (x: Item) => void }) {
+  if (!block) return null;
+  const sorted = [...block.items].sort((a, b) => a.s - b.s);
+  return (
+    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: '#0006' }} onPress={onClose} accessibilityLabel="닫기" />
+      <View style={[st.bsheet, { backgroundColor: c.bg }]}>
+        <Text style={{ color: c.ink, fontSize: 20, fontWeight: '800' }}>
+          {fm(block.s)}–{fm(block.e)} 폰 사용
+        </Text>
+        <View style={[st.tiles, { marginVertical: 12 }]}>
+          {block.apps.map((a) => (
+            <View key={a.app} style={[st.chip, { borderColor: c.ph }]}>
+              <Text style={{ color: c.ink, fontWeight: '700' }}>{a.app}</Text>
+              <Text style={{ color: c.ph, fontWeight: '800' }}>{dur(a.min)}</Text>
+            </View>
+          ))}
+        </View>
+        <ScrollView style={{ maxHeight: 300 }}>
+          {sorted.map((x) => (
+            <Pressable key={x.id} accessibilityRole="button" onPress={() => onPick(x)} style={({ pressed }) => [st.row, { borderBottomColor: c.line, opacity: pressed ? 0.6 : 1 }]}>
+              <Text style={{ color: c.mute, width: 104, fontVariant: ['tabular-nums'] }}>
+                {fm(x.s)}–{fm(x.e)}
+              </Text>
+              <Text numberOfLines={1} style={{ color: c.ink, flex: 1, fontWeight: '600' }}>
+                {x.t}
+              </Text>
+              <Text style={{ color: c.mute }}>{dur(x.e - x.s)} ›</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        <Text style={{ color: c.mute, fontSize: 12, marginTop: 8 }}>항목을 누르면 고치거나 지울 수 있어요.</Text>
+      </View>
+    </Modal>
   );
 }
 
@@ -142,7 +351,9 @@ const st = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 6 },
   swatch: { width: 12, height: 12, borderRadius: 3 },
   headText: { fontSize: 14, fontWeight: '700' },
-  hour: { position: 'absolute', right: 8, fontSize: 12, fontVariant: ['tabular-nums'] },
+  zoomBar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  zoomBtn: { width: 44, height: 36, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  hour: { position: 'absolute', right: 6, fontVariant: ['tabular-nums'] },
   col: { borderLeftWidth: 1, position: 'relative' },
   rule: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth },
   item: { position: 'absolute', borderRadius: 7, paddingHorizontal: 6, paddingVertical: 3, overflow: 'hidden', marginHorizontal: 2 },
@@ -151,4 +362,16 @@ const st = StyleSheet.create({
   mark: { position: 'absolute', top: 3, right: 3, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   markText: { fontSize: 11, fontWeight: '800' },
   now: { position: 'absolute', right: 0, height: 2 },
+  block: { position: 'absolute', left: 2, right: 2, borderRadius: 7, borderLeftWidth: 3, padding: 3, overflow: 'hidden' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
+  tile: { width: '48%', borderRadius: 5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 1 },
+  tileName: { fontSize: 8, fontWeight: '600' },
+  tileMin: { fontSize: 10, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  tiny: { fontSize: 10, fontWeight: '700', paddingHorizontal: 3 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  square: { width: '31.5%', aspectRatio: 1, borderWidth: 1, borderRadius: 10, padding: 8, justifyContent: 'space-between' },
+  squareBar: { height: 4, borderRadius: 2, overflow: 'hidden' },
+  bsheet: { padding: 20, paddingBottom: 34, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
+  chip: { flexDirection: 'row', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth },
 });

@@ -3,6 +3,7 @@ import '../lib/location';
 
 import { Tabs } from 'expo-router/js-tabs';
 import { Text, type ColorValue } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useTheme } from '../components/theme';
 
@@ -14,20 +15,22 @@ const icon = (glyph: string) =>
 export default function Layout() {
   const c = useTheme();
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: c.co,
-        tabBarInactiveTintColor: c.mute,
-        tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.line },
-        sceneStyle: { backgroundColor: c.bg },
-        // The tab bar would otherwise ride up on the keyboard and sit between it and the input.
-        tabBarHideOnKeyboard: true,
-      }}
-    >
-      <Tabs.Screen name="index" options={{ title: '오늘', tabBarIcon: icon('◷') }} />
-      <Tabs.Screen name="review" options={{ title: '마무리', tabBarIcon: icon('✎') }} />
-      <Tabs.Screen name="settings" options={{ title: '설정', tabBarIcon: icon('⚙') }} />
-    </Tabs>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: c.co,
+          tabBarInactiveTintColor: c.mute,
+          tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.line },
+          sceneStyle: { backgroundColor: c.bg },
+          // The tab bar would otherwise ride up on the keyboard and sit between it and the input.
+          tabBarHideOnKeyboard: true,
+        }}
+      >
+        <Tabs.Screen name="index" options={{ title: '오늘', tabBarIcon: icon('◷') }} />
+        <Tabs.Screen name="review" options={{ title: '마무리', tabBarIcon: icon('✎') }} />
+        <Tabs.Screen name="settings" options={{ title: '설정', tabBarIcon: icon('⚙') }} />
+      </Tabs>
+    </GestureHandlerRootView>
   );
 }

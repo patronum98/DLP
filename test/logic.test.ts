@@ -84,3 +84,17 @@ test('a long GPS gap that covers ground reads as subway', () => {
   const { trips } = segment(pts, min(1440));
   assert.equal(trips[0].mode, '지하철');
 });
+
+test('phone sessions group into blocks with per-app totals', async () => {
+  const { phoneBlocks, lanes } = await import('../src/lib/layout');
+  const it = (t: string, s: number, e: number) => ({ id: `${t}${s}`, t, s, e, place: '', tr: '' });
+  const list = [it('Chrome', 600, 610), it('Claude', 612, 640), it('Chrome', 641, 645), it('YouTube', 720, 760), it('Telegram', 762, 765)];
+  const blocks = phoneBlocks(list, 10, 22);
+  assert.equal(blocks.length, 2);
+  assert.deepEqual(blocks[0].apps.map((a) => [a.app, a.min, a.count]), [['Claude', 28, 1], ['Chrome', 14, 2]]);
+  assert.equal(blocks[1].e, 765);
+  // Two short items 5 minutes apart overlap on screen when drawn 22 minutes tall, so they get two lanes.
+  const placed = lanes([it('a', 600, 603), it('b', 605, 608)], 22);
+  assert.deepEqual(placed.map((p) => p.lanes), [2, 2]);
+  assert.deepEqual(lanes([it('a', 600, 603), it('b', 605, 608)], 0).map((p) => p.lanes), [1, 1]);
+});
