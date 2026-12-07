@@ -44,3 +44,4 @@ yarn-error.*
 # native build output of local modules, built APKs
 modules/*/android/build/
 *.apk
+/dist-artifact
