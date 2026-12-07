@@ -111,5 +111,9 @@ export function addItem(date: string, kind: Kind, item: Omit<Item, 'id'>) {
 }
 
 export function deleteItem(date: string, kind: Kind, id: string) {
-  return updateDay(date, (d) => remove(d, kind, new Set([id])));
+  return deleteItems(date, kind, [id]);
+}
+
+export function deleteItems(date: string, kind: Kind, ids: string[]) {
+  return updateDay(date, (d) => remove(d, kind, new Set(ids)));
 }

@@ -1,30 +1,19 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useScheduledDays } from '../lib/store';
 import { fromYmd, pad, today, WEEKDAY } from '../lib/time';
 import { useTheme } from './theme';
-
-/** Dates (YYYY-MM-DD) that have anything saved, read from the per-day storage keys. */
-export async function recordedDays(): Promise<Set<string>> {
-  try {
-    const keys = await AsyncStorage.getAllKeys();
-    return new Set(keys.filter((k) => k.startsWith('day:')).map((k) => k.slice(4)));
-  } catch {
-    return new Set();
-  }
-}
 
 /** Month grid that opens from the date in the header. Weeks start on Sunday. */
 export function CalendarSheet({ visible, selected, onPick, onClose }: { visible: boolean; selected: string; onPick: (d: string) => void; onClose: () => void }) {
   const c = useTheme();
   const [month, setMonth] = useState(() => selected.slice(0, 7));
-  const [recorded, setRecorded] = useState<Set<string>>(new Set());
+  const recorded = useScheduledDays();
 
   useEffect(() => {
     if (!visible) return;
     setMonth(selected.slice(0, 7));
-    recordedDays().then(setRecorded);
   }, [visible, selected]);
 
   const [y, m] = month.split('-').map(Number);
@@ -70,7 +59,7 @@ export function CalendarSheet({ visible, selected, onPick, onClose }: { visible:
                   <Pressable
                     key={d}
                     accessibilityRole="button"
-                    accessibilityLabel={`${fromYmd(d).getMonth() + 1}월 ${fromYmd(d).getDate()}일${recorded.has(d) ? ', 기록 있음' : ''}`}
+                    accessibilityLabel={`${fromYmd(d).getMonth() + 1}월 ${fromYmd(d).getDate()}일${recorded.has(d) ? ', 일정 있음' : ''}`}
                     onPress={() => {
                       onPick(d);
                       onClose();
@@ -87,7 +76,7 @@ export function CalendarSheet({ visible, selected, onPick, onClose }: { visible:
             </View>
           ))}
           <View style={st.foot}>
-            <Text style={{ color: c.mute, fontSize: 13 }}>점: 기록이 있는 날</Text>
+            <Text style={{ color: c.mute, fontSize: 13 }}>점: 일정이 있는 날</Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => {

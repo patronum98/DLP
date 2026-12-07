@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { usePanGesture } from 'react-native-gesture-handler';
 import { Gesture } from './Gesture';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useScheduledDays } from '../lib/store';
 import { addDays, fromYmd, today, WEEKDAY } from '../lib/time';
-import { recordedDays } from './CalendarSheet';
 import { useTheme } from './theme';
 
 /**
@@ -15,12 +14,8 @@ import { useTheme } from './theme';
 export function WeekStrip({ selected, onPick, onOpenCalendar }: { selected: string; onPick: (d: string) => void; onOpenCalendar: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const [recorded, setRecorded] = useState<Set<string>>(new Set());
+  const recorded = useScheduledDays();
   const t = today();
-
-  useEffect(() => {
-    recordedDays().then(setRecorded);
-  }, [selected]);
 
   const sel = fromYmd(selected);
   const sunday = addDays(selected, -sel.getDay());
@@ -67,7 +62,7 @@ export function WeekStrip({ selected, onPick, onOpenCalendar }: { selected: stri
                 key={d}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSel }}
-                accessibilityLabel={`${date.getMonth() + 1}월 ${date.getDate()}일 ${WEEKDAY[i]}요일${recorded.has(d) ? ', 기록 있음' : ''}`}
+                accessibilityLabel={`${date.getMonth() + 1}월 ${date.getDate()}일 ${WEEKDAY[i]}요일${recorded.has(d) ? ', 일정 있음' : ''}`}
                 onPress={() => onPick(d)}
                 style={st.cell}
               >

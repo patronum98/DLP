@@ -33,6 +33,7 @@ export function Timeline({
   plans,
   onPress,
   onAdd,
+  onDelete,
   onZoomStep,
 }: {
   day: Day;
@@ -41,6 +42,8 @@ export function Timeline({
   onPress: (k: Kind, x: Item) => void;
   /** Tapping an empty spot in a column: the minute tapped, snapped to the grid. */
   onAdd?: (k: Kind, minute: number) => void;
+  /** Long-press on an item, or "모두 삭제" in a phone block: delete right away (the screen offers undo). */
+  onDelete?: (k: Kind, items: Item[]) => void;
   onZoomStep?: (ratio: number, focalY: number | null, bodyY: number) => void;
 }) {
   const c = useTheme();
@@ -130,7 +133,9 @@ export function Timeline({
             key={x.id}
             accessibilityRole="button"
             accessibilityLabel={`${x.t} ${sub}`}
+            accessibilityHint="길게 누르면 삭제"
             onPress={() => onPress(kind, x)}
+            onLongPress={() => onDelete?.(kind, [x])}
             style={[st.item, look, { top: top(x.s) + 1, height: h, left: `${(lane * 100) / n}%`, width: `${100 / n}%` }]}
           >
             <Text numberOfLines={1} style={[st.title, { color: ink, textDecorationLine: ps?.st === 'miss' ? 'line-through' : 'none', paddingRight: ps && ps.st !== 'wait' ? 18 : 0 }]}>
@@ -172,6 +177,7 @@ export function Timeline({
             accessibilityRole="button"
             accessibilityLabel={`${fm(b.s)}–${fm(b.e)} 폰 사용: ${label}`}
             onPress={() => (b.items.length === 1 ? onPress('phone', b.items[0]) : setBlock(b))}
+            onLongPress={() => (b.items.length === 1 ? onDelete?.('phone', b.items) : setBlock(b))}
             style={[st.block, { top: top(b.s) + 1, height: h, backgroundColor: c.phTint, borderLeftColor: c.ph }]}
           >
             {b.apps.length === 1 ? (
@@ -233,7 +239,7 @@ export function Timeline({
           <Head label="폰" swatch={{ backgroundColor: c.ph }} color={c.ink} flex={0.8} />
         </View>
         <View style={[st.zoomBar, { borderBottomColor: c.line }]}>
-          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>빈 곳 누르면 추가 · 벌리면 확대</Text>
+          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>빈 곳 눌러 추가 · 길게 눌러 삭제</Text>
           {zoomBtn('−', -1, '축소')}
           {zoomBtn('+', 1, '확대')}
         </View>
@@ -268,6 +274,10 @@ export function Timeline({
         onPick={(x) => {
           setBlock(null);
           onPress('phone', x);
+        }}
+        onDelete={(items) => {
+          setBlock(null);
+          onDelete?.('phone', items);
         }}
       />
     </View>
@@ -323,7 +333,7 @@ function UsageGrid({ totals, c }: { totals: AppUse[]; c: Theme }) {
 }
 
 /** What is inside one phone box: app totals, then each session, tappable to edit. */
-function BlockSheet({ block, c, onClose, onPick }: { block: PhoneBlock | null; c: Theme; onClose: () => void; onPick: (x: Item) => void }) {
+function BlockSheet({ block, c, onClose, onPick, onDelete }: { block: PhoneBlock | null; c: Theme; onClose: () => void; onPick: (x: Item) => void; onDelete: (items: Item[]) => void }) {
   const insets = useSafeAreaInsets();
   if (!block) return null;
   const sorted = [...block.items].sort((a, b) => a.s - b.s);
@@ -344,7 +354,13 @@ function BlockSheet({ block, c, onClose, onPick }: { block: PhoneBlock | null; c
         </View>
         <ScrollView style={{ maxHeight: 300 }}>
           {sorted.map((x) => (
-            <Pressable key={x.id} accessibilityRole="button" onPress={() => onPick(x)} style={({ pressed }) => [st.row, { borderBottomColor: c.line, opacity: pressed ? 0.6 : 1 }]}>
+            <Pressable
+              key={x.id}
+              accessibilityRole="button"
+              onPress={() => onPick(x)}
+              onLongPress={() => onDelete([x])}
+              style={({ pressed }) => [st.row, { borderBottomColor: c.line, opacity: pressed ? 0.6 : 1 }]}
+            >
               <Text style={{ color: c.mute, width: 104, fontVariant: ['tabular-nums'] }}>
                 {fm(x.s)}–{fm(x.e)}
               </Text>
@@ -355,7 +371,16 @@ function BlockSheet({ block, c, onClose, onPick }: { block: PhoneBlock | null; c
             </Pressable>
           ))}
         </ScrollView>
-        <Text style={{ color: c.mute, fontSize: 12, marginTop: 8 }}>항목을 누르면 고치거나 지울 수 있어요.</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
+          <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>누르면 고치기, 길게 누르면 삭제</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onDelete(sorted)}
+            style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 10, backgroundColor: c.ph, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
+          >
+            <Text style={{ color: '#fff', fontWeight: '700' }}>모두 삭제 ({sorted.length})</Text>
+          </Pressable>
+        </View>
       </View>
     </Modal>
   );

@@ -46,6 +46,46 @@ export async function saveDay(date: string, d: Day) {
   cache.set(date, d);
   listeners.get(date)?.forEach((fn) => fn(d));
   await AsyncStorage.setItem(dayKey(date), JSON.stringify(d));
+  anyChange.forEach((fn) => fn());
+}
+
+/* ---------- days with a schedule (the dots on the calendars) ---------- */
+
+const anyChange = new Set<() => void>();
+
+/**
+ * Dates that have at least one plan item. Only schedules count: opening a day, or the automatic
+ * location and screen-time records, do not mark it.
+ */
+export async function scheduledDays(): Promise<Set<string>> {
+  const out = new Set<string>();
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('day:'));
+    for (const [k, raw] of await AsyncStorage.multiGet(keys)) {
+      const date = k.slice(4);
+      const d = cache.get(date) ?? (raw ? normalize(JSON.parse(raw)) : null);
+      if (d && d.plan.length) out.add(date);
+    }
+  } catch {
+    // Unreadable storage: show no dots rather than crash.
+  }
+  return out;
+}
+
+/** scheduledDays(), refreshed whenever any day is saved. */
+export function useScheduledDays() {
+  const [days, setDays] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let live = true;
+    const load = () => void scheduledDays().then((d) => live && setDays(d));
+    load();
+    anyChange.add(load);
+    return () => {
+      live = false;
+      anyChange.delete(load);
+    };
+  }, []);
+  return days;
 }
 
 export async function updateDay(date: string, fn: (d: Day) => Day | void) {

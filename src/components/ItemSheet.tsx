@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { addItem, deleteItem, editItem } from '../lib/commands';
+import { addItem, editItem } from '../lib/commands';
 import { updateDay } from '../lib/store';
 import { fm, hm } from '../lib/time';
 import { NAME, type Check, type Item, type Kind } from '../lib/types';
@@ -11,7 +11,20 @@ import { useTheme } from './theme';
 const CHECK_ORDER: (Check | '')[] = ['', 'done', 'part', 'miss'];
 const CHECK_LABEL: Record<string, string> = { '': '자동', done: '완료', part: '일부', miss: '못 함' };
 
-export function ItemSheet({ date, target, check, onClose }: { date: string; target: { kind: Kind; item: Item; isNew?: boolean } | null; check?: Check; onClose: () => void }) {
+export function ItemSheet({
+  date,
+  target,
+  check,
+  onClose,
+  onDelete,
+}: {
+  date: string;
+  target: { kind: Kind; item: Item; isNew?: boolean } | null;
+  check?: Check;
+  onClose: () => void;
+  /** Deletes through the screen, which shows an undo. */
+  onDelete: (kind: Kind, items: Item[]) => void;
+}) {
   const c = useTheme();
   // The app draws under the system navigation bar, so lift the buttons above it.
   const insets = useSafeAreaInsets();
@@ -108,8 +121,8 @@ export function ItemSheet({ date, target, check, onClose }: { date: string; targ
               bg={c.ph}
               fg="#fff"
               onPress={async () => {
-                await deleteItem(date, kind, item.id);
                 onClose();
+                onDelete(kind, [item]);
               }}
             />
           )}

@@ -9,7 +9,7 @@ import { ItemSheet } from '../components/ItemSheet';
 import { Timeline } from '../components/Timeline';
 import { WeekStrip } from '../components/WeekStrip';
 import { useTheme } from '../components/theme';
-import { run } from '../lib/commands';
+import { deleteItems, run } from '../lib/commands';
 import { setSelected, useSelected } from '../lib/selected';
 import { stats } from '../lib/stats';
 import { saveDay, useDay } from '../lib/store';
@@ -74,6 +74,18 @@ export default function Today() {
     toastTimer.current = setTimeout(() => setToast(null), t.err ? 5000 : 7000);
   };
 
+  // Every delete from the timeline or a sheet goes through here, so it can be undone from the toast.
+  const remove = async (kind: Kind, items: Item[]) => {
+    if (!items.length) return;
+    const before = structuredClone(day);
+    await deleteItems(
+      date,
+      kind,
+      items.map((x) => x.id),
+    );
+    show({ msg: items.length === 1 ? `지웠어요: ${items[0].t}` : `${items.length}개를 지웠어요.`, undo: { date, day: before } });
+  };
+
   const submit = async () => {
     const text = q.trim();
     if (!text || busy) return;
@@ -109,6 +121,7 @@ export default function Today() {
               date={date}
               plans={S.plans}
               onPress={(kind, item) => setEdit({ kind, item })}
+              onDelete={remove}
               onAdd={(kind, s) => setEdit({ kind, isNew: true, item: { id: '', t: '', s, e: s + (kind === 'phone' ? 30 : 60), place: '', tr: '' } })}
               onZoomStep={zoomStep}
             />
@@ -159,7 +172,7 @@ export default function Today() {
       </View>
 
       <CalendarSheet visible={calendar} selected={date} onPick={setSelected} onClose={() => setCalendar(false)} />
-      <ItemSheet date={date} target={edit} check={edit ? day.checks[edit.item.id] : undefined} onClose={() => setEdit(null)} />
+      <ItemSheet date={date} target={edit} check={edit ? day.checks[edit.item.id] : undefined} onClose={() => setEdit(null)} onDelete={remove} />
     </KeyboardAvoidingView>
   );
 }
