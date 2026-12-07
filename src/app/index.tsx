@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CalendarSheet } from '../components/CalendarSheet';
 import { ItemSheet } from '../components/ItemSheet';
 import { Timeline } from '../components/Timeline';
 import { useTheme } from '../components/theme';
@@ -25,6 +26,7 @@ export default function Today() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ msg: string; err?: boolean; undo?: { date: string; day: Day } } | null>(null);
   const [edit, setEdit] = useState<{ kind: Kind; item: Item } | null>(null);
+  const [calendar, setCalendar] = useState(false);
   const [syncNote, setSyncNote] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -77,9 +79,11 @@ export default function Today() {
               <Text style={st.h1}>하루 기록장</Text>
               <View style={st.nav}>
                 <NavBtn label="‹" onPress={() => setSelected(addDays(date, -1))} />
-                <Text style={st.date}>
-                  {d.getMonth() + 1}월 {d.getDate()}일 {WEEKDAY[d.getDay()]}
-                </Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="달력 열기" onPress={() => setCalendar(true)} style={({ pressed }) => [st.dateBtn, { opacity: pressed ? 0.6 : 1 }]}>
+                  <Text style={st.date}>
+                    {d.getMonth() + 1}월 {d.getDate()}일 {WEEKDAY[d.getDay()]} ▾
+                  </Text>
+                </Pressable>
                 <NavBtn label="›" onPress={() => setSelected(addDays(date, 1))} />
                 {date !== today() && <NavBtn label="오늘" onPress={() => setSelected(today())} />}
               </View>
@@ -153,6 +157,7 @@ export default function Today() {
         </ScrollView>
       </View>
 
+      <CalendarSheet visible={calendar} selected={date} onPick={setSelected} onClose={() => setCalendar(false)} />
       <ItemSheet date={date} target={edit} check={edit ? day.checks[edit.item.id] : undefined} onClose={() => setEdit(null)} />
     </KeyboardAvoidingView>
   );
@@ -183,7 +188,8 @@ const st = StyleSheet.create({
   h1: { color: '#fff', fontSize: 30, fontWeight: '800', letterSpacing: -0.6 },
   nav: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' },
   navBtn: { minWidth: 44, height: 44, borderRadius: 10, borderWidth: 1, borderColor: '#ffffff55', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  date: { color: '#fff', fontSize: 16, fontWeight: '600', paddingHorizontal: 4 },
+  dateBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
+  date: { color: '#fff', fontSize: 16, fontWeight: '600' },
   score: { color: '#fff', fontSize: 60, fontWeight: '800', lineHeight: 64, fontVariant: ['tabular-nums'] },
   scoreLabel: { color: '#ffffffcc', fontSize: 13 },
   route: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 14, rowGap: 6 },

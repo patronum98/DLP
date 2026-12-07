@@ -48,7 +48,7 @@ npx eas-cli@latest build --profile development --platform android   # 또는 ios
 
 ```
 src/app/            화면 (expo-router 탭: 오늘, 마무리, 설정)
-src/components/     타임라인, 항목 편집 시트, AI 그림 카드
+src/components/     타임라인, 항목 편집 시트, 달력, AI 그림 카드
 src/lib/parse.ts    입력창 한 줄 → 명령 (규칙 기반, 실패 시 Claude가 해석)
 src/lib/commands.ts 명령 실행, 되돌리기
 src/lib/stats.ts    계획 대비 실제 판정, 점수, 평가 문장

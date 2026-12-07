@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, type ScrollViewInstance, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CalendarSheet } from '../components/CalendarSheet';
 import { PortraitCard } from '../components/PortraitCard';
 import { useTheme } from '../components/theme';
 import { evaluate, portrait } from '../lib/ai';
-import { useSelected } from '../lib/selected';
+import { setSelected, useSelected } from '../lib/selected';
 import { notes, stats } from '../lib/stats';
 import { useDay } from '../lib/store';
 import { dur, fromYmd } from '../lib/time';
@@ -19,6 +20,7 @@ export default function Review() {
   const [diary, setDiary] = useState(day.diary);
   const [busy, setBusy] = useState<'' | 'eval' | 'portrait'>('');
   const [err, setErr] = useState('');
+  const [calendar, setCalendar] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Where the notes card and each box sit, so a tapped box can be scrolled above the keyboard.
   const scroll = useRef<ScrollViewInstance>(null);
@@ -69,9 +71,11 @@ export default function Review() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <ScrollView ref={scroll} style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 18 }} keyboardShouldPersistTaps="handled">
-        <Text style={[st.h1, { color: c.ink }]}>
-          {d.getMonth() + 1}월 {d.getDate()}일 마무리
-        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="달력 열기" onPress={() => setCalendar(true)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, alignSelf: 'flex-start' })}>
+          <Text style={[st.h1, { color: c.ink }]}>
+            {d.getMonth() + 1}월 {d.getDate()}일 마무리 <Text style={{ color: c.mute, fontSize: 18 }}>▾</Text>
+          </Text>
+        </Pressable>
 
         <View style={[st.card, { borderColor: c.line }]}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
@@ -109,6 +113,7 @@ export default function Review() {
         </View>
         {!!err && <Text style={{ color: c.ph, fontWeight: '700' }}>{err}</Text>}
       </ScrollView>
+      <CalendarSheet visible={calendar} selected={date} onPick={setSelected} onClose={() => setCalendar(false)} />
     </KeyboardAvoidingView>
   );
 }
