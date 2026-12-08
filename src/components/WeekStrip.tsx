@@ -6,6 +6,7 @@ import { usePlansFor, useScheduledDays } from '../lib/store';
 import { addDays, fromYmd, pad, today, WEEKDAY } from '../lib/time';
 import type { Item } from '../lib/types';
 import { MenuButton } from './AppMenu';
+import { itemColors } from './ColorPicker';
 import { useTheme, type Theme } from './theme';
 
 /**
@@ -194,7 +195,7 @@ function FullDay({
         <Text style={{ color: selected ? c.coInk : i === 0 ? c.ph : i === 6 ? c.co : c.ink, fontSize: 12, fontWeight: selected || isToday ? '800' : '600' }}>{date.getDate()}</Text>
       </View>
       {show.map((p) => (
-        <Text key={p.id} numberOfLines={1} style={[st.chip, { backgroundColor: c.coTint, borderLeftColor: c.co, color: c.ink }]}>
+        <Text key={p.id} numberOfLines={1} style={[st.chip, { backgroundColor: itemColors(c, p.color).tint, borderLeftColor: itemColors(c, p.color).solid, color: c.ink }]}>
           {p.t}
         </Text>
       ))}

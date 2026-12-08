@@ -10,6 +10,8 @@ export type Item = {
   auto?: boolean;
   /** A movement between two places, recorded from location. */
   move?: boolean;
+  /** Colour picked in the item sheet (#RRGGBB); none means the app's own blue. */
+  color?: string;
 };
 
 export type Kind = 'plan' | 'act' | 'phone';

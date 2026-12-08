@@ -16,6 +16,9 @@ import { useTheme } from './theme';
  */
 const ANDROID_NAV_MIN = 48;
 
+/** Set while a finger is on something that scrolls up and down inside a sheet (the time wheels), so that drag does not close the sheet. */
+export const sheetDrag = { held: false };
+
 export function BottomSheet({ onClose, children, style }: { onClose: () => void; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <Modal transparent statusBarTranslucent navigationBarTranslucent animationType="slide" visible onRequestClose={onClose}>
@@ -39,7 +42,7 @@ function Body({ onClose, children, style }: { onClose: () => void; children: Rea
   const pan = useRef(
     PanResponder.create({
       // Only a clear downward drag; taps and sideways moves stay with the buttons and fields.
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+      onMoveShouldSetPanResponder: (_, g) => !sheetDrag.held && g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
       onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (_, g) => {
         if (g.dy > 110 || g.vy > 0.9) {

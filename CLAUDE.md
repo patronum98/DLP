@@ -15,7 +15,11 @@
 ## Gestures
 - In the browser build, react-native-gesture-handler detectors set `touch-action: none` and block
   touch scrolling; wrap them with `src/components/Gesture.tsx`, which leaves them out on web.
-- Timeline: tap empty space to add, tap an item to edit, long-press and drag an item to move it.
+- Timeline: always 0:00–24:00 with no frame around it; it opens scrolled to now (today) or the morning.
+  Tap empty space to add, tap an item to edit, long-press and drag an item to move it.
+- Item sheet: start › end picked with `DateTimeWheel` (year · month · day · 오전/오후 · hour · minute);
+  a wheel sets `sheetDrag.held` so scrolling it does not close the BottomSheet. Colour comes from the
+  `ColorPicker` popup (`Item.color`, drawn through `itemColors`).
 - Today's top calendar (`WeekStrip`): pull down for more (day → week → month → full-screen month with
   plan titles), push up for less, swipe sideways to move. The phone column is not on the Today screen;
   app usage is on the 피드백 screen (하루).

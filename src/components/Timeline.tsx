@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { usePinchGesture } from 'react-native-gesture-handler';
 import { BottomSheet } from './BottomSheet';
+import { itemColors } from './ColorPicker';
 import { Gesture } from './Gesture';
 
 import { appTotals, lanes, phoneBlocks, type AppUse, type PhoneBlock } from '../lib/layout';
@@ -10,7 +11,7 @@ import { dur, fm, nowMin, pad } from '../lib/time';
 import type { Day, Item, Kind } from '../lib/types';
 import { useTheme, type Theme } from './theme';
 
-const GUTTER = 44;
+const GUTTER = 30;
 /** Shortest box, in points, so a 3-minute item still has room for its name. */
 const MIN_BOX = 24;
 /** Zoom is points per minute. 1 shows an hour as 60 points. */
@@ -39,6 +40,7 @@ export function Timeline({
   onZoomStep,
   fitHeight,
   showPhone = false,
+  onAutoScroll,
 }: {
   day: Day;
   date: string;
@@ -57,6 +59,8 @@ export function Timeline({
   fitHeight?: number;
   /** Draw the phone column too (the Today screen leaves it out). */
   showPhone?: boolean;
+  /** When a day opens: where (in points from the top of the timeline) the morning or the current time is. */
+  onAutoScroll?: (y: number) => void;
 }) {
   const c = useTheme();
   // userZ is the zoom the person chose; Z is what is drawn (smaller while squeezed to fit).
@@ -90,18 +94,30 @@ export function Timeline({
   });
 
   const all = [...day.plan, ...day.act, ...(showPhone ? day.phone : [])];
-  let h0 = 6;
+  // Always midnight to midnight; only items that run past midnight stretch the end.
+  const h0 = 0;
   let h1 = 24;
-  for (const x of all) {
-    h0 = Math.min(h0, Math.floor(x.s / 60));
-    h1 = Math.max(h1, Math.ceil(x.e / 60));
-  }
+  for (const x of all) h1 = Math.max(h1, Math.ceil(x.e / 60));
   // While the month calendar is open the whole day is squeezed into the space left (fitHeight).
   const Z = fitHeight ? Math.min(userZ, Math.max(0.2, fitHeight / ((h1 - h0) * 60))) : userZ;
   const top = (m: number) => (m - h0 * 60) * Z;
   const height = (h1 - h0) * 60 * Z;
   const now = nowMin(date);
   const minLen = MIN_BOX / Z;
+
+  // The day runs from 0:00, so open it near now (today) or the first item / 7:00 (other days).
+  const pendingScroll = useRef(true);
+  const firstMin = now > 0 && now < 1e9 ? now - 60 : Math.min(7 * 60, ...all.map((x) => x.s));
+  const autoScroll = () => {
+    if (!pendingScroll.current || fitHeight) return;
+    pendingScroll.current = false;
+    onAutoScroll?.(bodyY.current + Math.max(0, top(firstMin)));
+  };
+  useEffect(() => {
+    pendingScroll.current = true;
+    if (bodyY.current) autoScroll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date]);
 
   // Finer grid as you zoom in: every hour, then half hour, quarter hour, five minutes.
   const step = Z >= 4 ? 5 : Z >= 2.5 ? 15 : Z >= 1.6 ? 30 : 60;
@@ -181,13 +197,14 @@ export function Timeline({
       {lanes(day[kind], minLen).map(({ x, lane, lanes: n }) => {
         const h = Math.max(MIN_BOX, (x.e - x.s) * Z) - 2;
         const ps = kind === 'plan' ? plans.find((p) => p.id === x.id) : undefined;
+        const col = itemColors(c, x.color);
         const look =
           kind === 'plan'
-            ? { backgroundColor: c.coTint, borderColor: c.co, borderWidth: 1.5, borderStyle: ps?.st === 'miss' ? ('dashed' as const) : ('solid' as const), opacity: ps?.st === 'miss' ? 0.6 : 1 }
+            ? { backgroundColor: col.tint, borderColor: col.solid, borderWidth: 1.5, borderStyle: ps?.st === 'miss' ? ('dashed' as const) : ('solid' as const), opacity: ps?.st === 'miss' ? 0.6 : 1 }
             : x.move
-              ? { backgroundColor: 'transparent', borderLeftWidth: 2, borderColor: c.co, borderStyle: 'dashed' as const }
-              : { backgroundColor: c.co };
-        const ink = kind === 'act' && !x.move ? c.coInk : kind === 'act' ? c.co : c.ink;
+              ? { backgroundColor: 'transparent', borderLeftWidth: 2, borderColor: col.solid, borderStyle: 'dashed' as const }
+              : { backgroundColor: col.solid };
+        const ink = kind === 'act' && !x.move ? col.onSolid : kind === 'act' ? col.solid : c.ink;
         const moving = drag?.x.id === x.id ? dragTo(drag) : null;
         const sub = [moving ? `${fm(moving.s)}–${fm(moving.e)}` : `${fm(x.s)}–${fm(x.e)}`, x.place && !x.move ? `@${x.place}` : ''].filter(Boolean).join(' ');
         return (
@@ -308,7 +325,14 @@ export function Timeline({
           {!fitHeight && zoomBtn('+', 1, '확대')}
         </View>
         <Gesture gesture={pinch}>
-          <View style={{ flexDirection: 'row', height }} onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)} {...dragHandlers}>
+          <View
+            style={{ flexDirection: 'row', height }}
+            onLayout={(e) => {
+              bodyY.current = e.nativeEvent.layout.y;
+              autoScroll();
+            }}
+            {...dragHandlers}
+          >
             <View style={{ width: GUTTER }}>
               {ticks
                 .filter((m) => m % labelStep === 0)
@@ -316,7 +340,7 @@ export function Timeline({
                   const hour = m % 60 === 0;
                   return (
                     <Text key={m} style={[st.hour, { top: top(m) - (m === h0 * 60 ? 0 : 8), color: c.mute, fontSize: hour ? 12 : 10, fontWeight: hour ? '600' : '400' }]}>
-                      {hour ? pad(Math.floor(m / 60) % 24) : `:${pad(m % 60)}`}
+                      {hour ? (m === 1440 ? '24' : pad(Math.floor(m / 60) % 24)) : `:${pad(m % 60)}`}
                     </Text>
                   );
                 })}
@@ -451,14 +475,14 @@ function Head({ label, swatch, color, flex }: { label: string; swatch: object; c
 }
 
 const st = StyleSheet.create({
-  sheet: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
+  sheet: {},
   heads: { flexDirection: 'row', borderBottomWidth: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 6 },
   swatch: { width: 12, height: 12, borderRadius: 3 },
   headText: { fontSize: 14, fontWeight: '700' },
   zoomBar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth },
   zoomBtn: { width: 44, height: 36, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  hour: { position: 'absolute', right: 6, fontVariant: ['tabular-nums'] },
+  hour: { position: 'absolute', left: 0, right: 4, textAlign: 'right', fontVariant: ['tabular-nums'] },
   col: { borderLeftWidth: 1, position: 'relative' },
   rule: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth },
   item: { position: 'absolute', borderRadius: 7, paddingHorizontal: 6, paddingVertical: 3, overflow: 'hidden', marginHorizontal: 2 },

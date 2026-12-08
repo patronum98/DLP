@@ -143,7 +143,7 @@ export default function Today() {
               setViewHeight(e.nativeEvent.layout.height);
             }}
           >
-            <View style={{ padding: 16 }} onLayout={(e) => (outerY.current = e.nativeEvent.layout.y)}>
+            <View style={{ paddingVertical: 12, paddingLeft: 2, paddingRight: 10 }} onLayout={(e) => (outerY.current = e.nativeEvent.layout.y)}>
               {!!syncNote && <Text style={[st.note, { color: c.mute }]}>{syncNote}</Text>}
               <View onLayout={(e) => (innerY.current = e.nativeEvent.layout.y)}>
                 <Timeline
@@ -156,6 +156,7 @@ export default function Today() {
                   onDragging={(on) => setDragging(on)}
                   onAdd={(kind, s) => setEdit({ kind, isNew: true, item: { id: '', t: '', s, e: s + 60, place: '', tr: '' } })}
                   onZoomStep={zoomStep}
+                  onAutoScroll={(y) => setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, outerY.current + innerY.current + y - 8), animated: false }), 0)}
                   fitHeight={calMode === 'month' && viewHeight ? Math.max(120, viewHeight - 32 - TIMELINE_HEAD) : undefined}
                 />
               </View>
@@ -211,7 +212,7 @@ export default function Today() {
 }
 
 const st = StyleSheet.create({
-  note: { fontSize: 13, marginBottom: 8 },
+  note: { fontSize: 13, marginBottom: 8, paddingHorizontal: 12 },
   dock: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 10 },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   form: { flexDirection: 'row', gap: 8 },
