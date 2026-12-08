@@ -43,7 +43,10 @@ test('scores plan against actual', () => {
   d.act = [{ id: 'x', s: 905, e: 960, t: '운동', place: '', tr: '' }];
   d.phone = [{ id: 'y', s: 1270, e: 1300, t: '유튜브', place: '', tr: '' }];
   const S = stats(d, '2000-01-01');
-  assert.deepEqual(S.plans.map((x) => x.st), ['done', 'miss']);
+  assert.deepEqual(
+    S.plans.map((x) => x.st),
+    ['done', 'miss'],
+  );
   assert.equal(S.rate, 0.5);
   assert.equal(S.phoneInPlan, 30);
 });
@@ -91,18 +94,76 @@ test('phone sessions group into blocks with per-app totals', async () => {
   const list = [it('Chrome', 600, 610), it('Claude', 612, 640), it('Chrome', 641, 645), it('YouTube', 720, 760), it('Telegram', 762, 765)];
   const blocks = phoneBlocks(list, 10, 22);
   assert.equal(blocks.length, 2);
-  assert.deepEqual(blocks[0].apps.map((a) => [a.app, a.min, a.count]), [['Claude', 28, 1], ['Chrome', 14, 2]]);
+  assert.deepEqual(
+    blocks[0].apps.map((a) => [a.app, a.min, a.count]),
+    [
+      ['Claude', 28, 1],
+      ['Chrome', 14, 2],
+    ],
+  );
   assert.equal(blocks[1].e, 765);
   // Two short items 5 minutes apart overlap on screen when drawn 22 minutes tall, so they get two lanes.
   const placed = lanes([it('a', 600, 603), it('b', 605, 608)], 22);
-  assert.deepEqual(placed.map((p) => p.lanes), [2, 2]);
-  assert.deepEqual(lanes([it('a', 600, 603), it('b', 605, 608)], 0).map((p) => p.lanes), [1, 1]);
+  assert.deepEqual(
+    placed.map((p) => p.lanes),
+    [2, 2],
+  );
+  assert.deepEqual(
+    lanes([it('a', 600, 603), it('b', 605, 608)], 0).map((p) => p.lanes),
+    [1, 1],
+  );
 });
 
 test('todos: open items newest first, finished ones after, most recently finished first', async () => {
   const { sortTodos } = await import('../src/lib/todos');
   const t = (id: string, createdAt: number, done = false, doneAt?: number) => ({ id, text: id, createdAt, done, doneAt });
   const { open, done } = sortTodos([t('a', 1), t('b', 3), t('c', 2, true, 10), t('d', 4, true, 20)]);
-  assert.deepEqual(open.map((x) => x.id), ['b', 'a']);
-  assert.deepEqual(done.map((x) => x.id), ['d', 'c']);
+  assert.deepEqual(
+    open.map((x) => x.id),
+    ['b', 'a'],
+  );
+  assert.deepEqual(
+    done.map((x) => x.id),
+    ['d', 'c'],
+  );
+});
+
+test('period ranges and feedback totals', async () => {
+  const { periodRange, shiftPeriod, aggregate, periodBrief, emptyReflection } = await import('../src/lib/period');
+  const w = periodRange('week', '2026-12-08');
+  assert.equal(w.start, '2026-12-06');
+  assert.equal(w.end, '2026-12-12');
+  assert.equal(w.dates.length, 7);
+  assert.equal(w.key, 'week:2026-12-06');
+  assert.equal(periodRange('week', '2026-12-31').label, '2026년 12월 27일 – 1월 2일');
+  assert.equal(periodRange('month', '2026-02-14').dates.length, 28);
+  assert.equal(periodRange('year', '2026-07-01').dates.length, 365);
+  assert.equal(shiftPeriod('month', '2026-01-31', 1), '2026-02-01');
+  assert.equal(shiftPeriod('year', '2026-05-05', -1), '2025-01-01');
+
+  const day = (plan: [number, number, string][], act: [number, number, string][]) => {
+    const d = emptyDay();
+    d.plan = plan.map(([s, e, t], i) => ({ id: `p${i}`, s, e, t, place: '', tr: '' }));
+    d.act = act.map(([s, e, t], i) => ({ id: `a${i}`, s, e, t, place: '', tr: '' }));
+    return d;
+  };
+  const days = {
+    '2026-12-06': day([[600, 660, '운동']], [[600, 660, '운동']]),
+    '2026-12-07': day([[600, 660, '운동']], [[900, 960, '게임']]),
+    '2026-12-08': day([[600, 660, '운동']], [[600, 660, '운동']]),
+  };
+  const A = aggregate(w, days, '2026-12-08');
+  assert.equal(A.elapsed, 3);
+  assert.equal(A.recordedDays, 3);
+  assert.equal(A.judged, 3);
+  assert.equal(A.done, 2);
+  assert.equal(A.miss, 1);
+  assert.deepEqual(A.topPlans[0], { t: '운동', n: 3, done: 2 });
+  assert.equal(A.topUnplanned[0].t, '게임');
+  assert.equal(A.bars.length, 7);
+  assert.equal(A.bars[3].score, null);
+  assert.equal(A.best?.date, '2026-12-06');
+  assert.equal(A.worst?.date, '2026-12-07');
+  assert.equal(aggregate(periodRange('year', '2026-12-08'), days, '2026-12-08').bars[11].score != null, true);
+  assert.match(periodBrief(A, emptyReflection()), /운동 3번 중 2번 지킴/);
 });

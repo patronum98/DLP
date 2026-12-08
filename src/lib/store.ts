@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 
+import { emptyReflection, type Reflection } from './period';
 import { emptyDay, type Day, type Item } from './types';
 
 /**
@@ -168,4 +169,81 @@ export function usePlansFor(dates: string[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return plans;
+}
+
+/** Every day in a range (a week, a month or a year), refreshed whenever any day is saved. */
+export function useDays(dates: string[]) {
+  const [days, setDays] = useState<{ key: string; days: Record<string, Day> } | null>(null);
+  const key = dates.length ? `${dates[0]}..${dates.at(-1)}` : '';
+  useEffect(() => {
+    let live = true;
+    const load = async () => {
+      const missing = dates.filter((d) => !cache.has(d));
+      try {
+        for (const [k, raw] of await AsyncStorage.multiGet(missing.map(dayKey))) cache.set(k.slice(4), raw ? normalize(JSON.parse(raw)) : emptyDay());
+      } catch {
+        // Unreadable storage: show what is cached.
+      }
+      const out: Record<string, Day> = {};
+      for (const d of dates) {
+        const day = cache.get(d);
+        if (day) out[d] = day;
+      }
+      if (live) setDays({ key, days: out });
+    };
+    void load();
+    anyChange.add(load);
+    return () => {
+      live = false;
+      anyChange.delete(load);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  // Until the new range has loaded, report nothing rather than the previous range's days.
+  return days?.key === key ? days.days : null;
+}
+
+/* ---------- reviews of a week, month or year ---------- */
+
+const reflections = new Map<string, Reflection>();
+const reflectionKey = (k: string) => `fb:${k}`;
+
+export async function loadReflection(k: string): Promise<Reflection> {
+  const hit = reflections.get(k);
+  if (hit) return hit;
+  let r = emptyReflection();
+  try {
+    const raw = await AsyncStorage.getItem(reflectionKey(k));
+    if (raw) r = { ...r, ...JSON.parse(raw) };
+  } catch {
+    // Unreadable storage: start the review empty.
+  }
+  reflections.set(k, r);
+  return r;
+}
+
+export async function saveReflection(k: string, fn: (r: Reflection) => Reflection) {
+  const next = fn(await loadReflection(k));
+  reflections.set(k, next);
+  await AsyncStorage.setItem(reflectionKey(k), JSON.stringify(next));
+  return next;
+}
+
+export function useReflection(k: string) {
+  const [r, setR] = useState<{ k: string; r: Reflection } | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadReflection(k).then((v) => live && setR({ k, r: v }));
+    return () => {
+      live = false;
+    };
+  }, [k]);
+  const save = useCallback(
+    async (fn: (r: Reflection) => Reflection) => {
+      const next = await saveReflection(k, fn);
+      setR({ k, r: next });
+    },
+    [k],
+  );
+  return [r?.k === k ? r.r : null, save] as const;
 }

@@ -8,7 +8,7 @@ import { useTheme } from './theme';
 const ITEMS: { href: Href; path: string; icon: string; label: string }[] = [
   { href: '/', path: '/', icon: '◷', label: '오늘' },
   { href: '/todo' as Href, path: '/todo', icon: '☑', label: '할 일' },
-  { href: '/review', path: '/review', icon: '✎', label: '마무리' },
+  { href: '/review', path: '/review', icon: '✎', label: '피드백' },
   { href: '/settings', path: '/settings', icon: '⚙', label: '설정' },
 ];
 

@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import * as SecureStore from 'expo-secure-store';
 import { z } from 'zod';
 
+import { NEXT_NAME, PERIOD_NAME, periodBrief, type Aggregate, type Reflection } from './period';
 import { stats } from './stats';
 import { fm, hm } from './time';
 import type { Command } from './parse';
@@ -69,6 +70,30 @@ export async function evaluate(day: Day, date: string): Promise<string> {
     }),
   );
   return r.content
+    .flatMap((b) => (b.type === 'text' ? [b.text] : []))
+    .join('')
+    .trim();
+}
+
+/** Feedback on a whole week, month or year: patterns across days rather than one day's details. */
+export async function evaluatePeriod(A: Aggregate, r: Reflection): Promise<string> {
+  const c = await client();
+  const next = NEXT_NAME[A.range.kind];
+  const res = check(
+    await c.beta.messages.create({
+      ...base(),
+      max_tokens: 4000,
+      output_config: { effort: 'medium' },
+      system: '당신은 따뜻하지만 솔직한 시간 관리 코치입니다. 한국어 평문으로만 답하고 마크다운 기호는 쓰지 않습니다.',
+      messages: [
+        {
+          role: 'user',
+          content: `아래는 한 사람의 ${PERIOD_NAME[A.range.kind]} 기록 요약과 본인이 쓴 회고입니다. 하루하루가 아니라 기간 전체의 흐름과 반복되는 패턴(요일, 자주 놓치는 계획, 시간을 빼앗는 것)을 짚어 피드백해 주세요. 본인 회고가 있으면 그 내용에 답해 주세요.\n형식:\n한 줄 총평\n\n잘한 점: 3가지\n아쉬운 점: 3가지 (근거가 되는 날짜나 숫자와 함께)\n${next} 해볼 것: 3가지 (바로 실행할 수 있게)\n\n${periodBrief(A, r)}`,
+        },
+      ],
+    }),
+  );
+  return res.content
     .flatMap((b) => (b.type === 'text' ? [b.text] : []))
     .join('')
     .trim();

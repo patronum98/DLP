@@ -18,7 +18,9 @@
 - Timeline: tap empty space to add, tap an item to edit, long-press and drag an item to move it.
 - Today's top calendar (`WeekStrip`): pull down for more (day → week → month → full-screen month with
   plan titles), push up for less, swipe sideways to move. The phone column is not on the Today screen;
-  app usage is on 마무리.
+  app usage is on the 피드백 screen (하루).
+- 피드백 (`src/app/review.tsx`): 하루 · 주간 · 월간 · 연간. Period totals are pure functions in `src/lib/period.ts` (tested);
+  period reviews are stored under `fb:<week|month|year>:…` (store.ts `useReflection`).
 
 ## Build and release
 - Build an APK only when the user asks ("빌드해줘").

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, type ScrollViewInstance, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarSheet } from '../components/CalendarSheet';
 import { MenuButton } from '../components/AppMenu';
+import { PeriodFeedback } from '../components/PeriodFeedback';
 import { PortraitCard } from '../components/PortraitCard';
 import { UsageGrid } from '../components/Timeline';
 import { useTheme } from '../components/theme';
@@ -11,9 +12,61 @@ import { evaluate, portrait } from '../lib/ai';
 import { setSelected, useSelected } from '../lib/selected';
 import { notes, stats } from '../lib/stats';
 import { useDay } from '../lib/store';
-import { dur, fromYmd } from '../lib/time';
+import type { Period } from '../lib/period';
+import { dur, fromYmd, WEEKDAY } from '../lib/time';
 
-export default function Review() {
+type Level = 'day' | Period;
+const LEVELS: [Level, string][] = [
+  ['day', '하루'],
+  ['week', '주간'],
+  ['month', '월간'],
+  ['year', '연간'],
+];
+
+/** 피드백: one day, or a whole week, month or year. */
+export default function Feedback() {
+  const c = useTheme();
+  const date = useSelected();
+  const [level, setLevel] = useState<Level>('day');
+  const [anchor, setAnchor] = useState(date);
+  const choose = (l: Level) => {
+    if (l !== 'day' && level === 'day') setAnchor(date);
+    setLevel(l);
+  };
+  const header = (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Text style={[st.h1, { color: c.ink, flex: 1 }]}>피드백</Text>
+        <MenuButton />
+      </View>
+      <View accessibilityRole="tablist" style={[st.seg, { backgroundColor: c.soft }]}>
+        {LEVELS.map(([l, label]) => {
+          const on = l === level;
+          return (
+            <Pressable key={l} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => choose(l)} style={[st.segBtn, on && { backgroundColor: c.bg, borderColor: c.line }]}>
+              <Text style={{ color: on ? c.ink : c.mute, fontWeight: on ? '800' : '600', fontSize: 15 }}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+  if (level === 'day') return <DayFeedback header={header} />;
+  return (
+    <PeriodFeedback
+      kind={level}
+      anchor={anchor}
+      onAnchor={setAnchor}
+      onOpenDay={(d) => {
+        setSelected(d);
+        setLevel('day');
+      }}
+      header={header}
+    />
+  );
+}
+
+function DayFeedback({ header }: { header: ReactNode }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const date = useSelected();
@@ -77,15 +130,17 @@ export default function Review() {
         contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32, gap: 18 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="달력 열기" onPress={() => setCalendar(true)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, alignSelf: 'flex-start' })}>
-            <Text style={[st.h1, { color: c.ink }]}>
-              {d.getMonth() + 1}월 {d.getDate()}일 마무리 <Text style={{ color: c.mute, fontSize: 18 }}>▾</Text>
-            </Text>
-          </Pressable>
-          <View style={{ flex: 1 }} />
-          <MenuButton />
-        </View>
+        {header}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="달력 열기"
+          onPress={() => setCalendar(true)}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, alignSelf: 'center', minHeight: 44, justifyContent: 'center' })}
+        >
+          <Text style={[st.date, { color: c.ink }]}>
+            {d.getMonth() + 1}월 {d.getDate()}일 {WEEKDAY[d.getDay()]}요일 <Text style={{ color: c.mute, fontSize: 15 }}>▾</Text>
+          </Text>
+        </Pressable>
 
         <View style={[st.card, { borderColor: c.line }]}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
@@ -159,6 +214,9 @@ function AskBtn({ label, busy, onPress }: { label: string; busy: boolean; onPres
 
 const st = StyleSheet.create({
   h1: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  date: { fontSize: 18, fontWeight: '800' },
+  seg: { flexDirection: 'row', borderRadius: 12, padding: 3 },
+  segBtn: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
   h2: { fontSize: 20, fontWeight: '800' },
   big: { fontSize: 40, fontWeight: '800', fontVariant: ['tabular-nums'] },
   card: { borderWidth: 1, borderRadius: 14, padding: 16 },

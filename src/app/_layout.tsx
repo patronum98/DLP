@@ -20,7 +20,7 @@ export default function Layout() {
       >
         <Tabs.Screen name="index" options={{ title: '오늘' }} />
         <Tabs.Screen name="todo" options={{ title: '할 일' }} />
-        <Tabs.Screen name="review" options={{ title: '마무리' }} />
+        <Tabs.Screen name="review" options={{ title: '피드백' }} />
         <Tabs.Screen name="settings" options={{ title: '설정' }} />
       </Tabs>
     </GestureHandlerRootView>
