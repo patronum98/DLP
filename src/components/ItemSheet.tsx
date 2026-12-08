@@ -32,8 +32,6 @@ export function ItemSheet({
   const [s, setS] = useState(0);
   const [e, setE] = useState(0);
   const [wheel, setWheel] = useState<'start' | 'end' | null>(null);
-  const [place, setPlace] = useState('');
-  const [tr, setTr] = useState('');
   const [err, setErr] = useState('');
   const [kindSel, setKindSel] = useState<Kind>('plan');
   const [color, setColor] = useState<string | undefined>(undefined);
@@ -46,8 +44,6 @@ export function ItemSheet({
     setS(x.s);
     setE(x.e);
     setWheel(null);
-    setPlace(x.place);
-    setTr(x.tr);
     setErr('');
     setKindSel(target.kind);
     setColor(x.color);
@@ -80,7 +76,7 @@ export function ItemSheet({
   const save = async () => {
     if (isNew && !t.trim()) return setErr('내용을 적어 주세요. 예: 운동');
     if (bad) return setErr(bad);
-    const fields = { t: t.trim() || item.t, s, e, color: kind === 'phone' ? undefined : color, place: kind === 'phone' ? '' : place.trim(), tr: kind === 'phone' ? '' : tr.trim() };
+    const fields = { t: t.trim() || item.t, s, e, color: kind === 'phone' ? undefined : color, place: kind === 'phone' ? '' : item.place, tr: kind === 'phone' ? '' : item.tr };
     // An item stays on the day it was made for, including one that runs past midnight;
     // starting on another day moves it to that day.
     const stay = s >= 0 && (s < 1440 || (!isNew && item.s >= 1440 && s < 2880));
@@ -101,14 +97,6 @@ export function ItemSheet({
       if (next) d.checks[item.id] = next;
       else delete d.checks[item.id];
     });
-
-  // Only fields that share a row stretch; a lone field must keep its own height or the rows overlap.
-  const field = (label: string, value: string, set: (v: string) => void, extra?: object, inRow = true) => (
-    <View style={inRow ? { flex: 1 } : undefined}>
-      <Text style={[st.label, { color: c.ink }]}>{label}</Text>
-      <TextInput value={value} onChangeText={set} style={[st.input, { borderColor: c.line, color: c.ink }]} placeholderTextColor={c.mute} {...extra} />
-    </View>
-  );
 
   return (
     <BottomSheet onClose={onClose} style={{ gap: 4 }}>
@@ -162,12 +150,6 @@ export function ItemSheet({
       </View>
       {wheel === 'start' && <DateTimeWheel date={start.date} min={start.min} onChange={pickStart} />}
       {wheel === 'end' && <DateTimeWheel date={end.date} min={end.min} onChange={pickEnd} />}
-      {kind !== 'phone' && !wheel && (
-        <View style={st.row}>
-          {field('장소', place, setPlace, { placeholder: '예: 헬스장' })}
-          {field('교통', tr, setTr, { placeholder: '예: 버스' })}
-        </View>
-      )}
       {!!err && <Text style={{ color: c.ph, marginTop: 8 }}>{err}</Text>}
       <View style={st.acts}>
         {!isNew && (
