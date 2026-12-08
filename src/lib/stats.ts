@@ -43,8 +43,7 @@ export function stats(day: Day, date: string) {
   const moveMin = minutes(moves);
 
   const cover = planMin ? Math.min(1, actMin / planMin) : actMin ? 1 : 0;
-  const score =
-    rate == null && !actMin ? null : Math.round(55 * (rate ?? 0.5) + 20 * cover + 25 * (1 - Math.min(1, phoneMin / 300)));
+  const score = rate == null && !actMin ? null : Math.round(55 * (rate ?? 0.5) + 20 * cover + 25 * (1 - Math.min(1, phoneMin / 300)));
 
   return { plans, judged, done, part, rate, actMin, planMin, unplanned, unplannedMin, phoneMin, apps, phoneInPlan, lateNight, moves, moveMin, cover, score };
 }

@@ -3,7 +3,9 @@ import { ActivityIndicator, KeyboardAvoidingView, type ScrollViewInstance, Press
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarSheet } from '../components/CalendarSheet';
+import { MenuButton } from '../components/AppMenu';
 import { PortraitCard } from '../components/PortraitCard';
+import { UsageGrid } from '../components/Timeline';
 import { useTheme } from '../components/theme';
 import { evaluate, portrait } from '../lib/ai';
 import { setSelected, useSelected } from '../lib/selected';
@@ -26,8 +28,7 @@ export default function Review() {
   const scroll = useRef<ScrollViewInstance>(null);
   const cardY = useRef(0);
   const fieldY = useRef({ memo: 0, diary: 0 });
-  const reveal = (k: 'memo' | 'diary') =>
-    setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, cardY.current + fieldY.current[k] - 40), animated: true }), 250);
+  const reveal = (k: 'memo' | 'diary') => setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, cardY.current + fieldY.current[k] - 40), animated: true }), 250);
 
   // Keep the text boxes in step when the day changes or a prompt-bar "메모 …" lands.
   useEffect(() => setMemo(day.memo), [day.memo]);
@@ -70,12 +71,21 @@ export default function Review() {
   const d = fromYmd(date);
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView ref={scroll} style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 18 }} keyboardShouldPersistTaps="handled">
-        <Pressable accessibilityRole="button" accessibilityLabel="달력 열기" onPress={() => setCalendar(true)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, alignSelf: 'flex-start' })}>
-          <Text style={[st.h1, { color: c.ink }]}>
-            {d.getMonth() + 1}월 {d.getDate()}일 마무리 <Text style={{ color: c.mute, fontSize: 18 }}>▾</Text>
-          </Text>
-        </Pressable>
+      <ScrollView
+        ref={scroll}
+        style={{ backgroundColor: c.bg }}
+        contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32, gap: 18 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="달력 열기" onPress={() => setCalendar(true)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, alignSelf: 'flex-start' })}>
+            <Text style={[st.h1, { color: c.ink }]}>
+              {d.getMonth() + 1}월 {d.getDate()}일 마무리 <Text style={{ color: c.mute, fontSize: 18 }}>▾</Text>
+            </Text>
+          </Pressable>
+          <View style={{ flex: 1 }} />
+          <MenuButton />
+        </View>
 
         <View style={[st.card, { borderColor: c.line }]}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
@@ -102,12 +112,32 @@ export default function Review() {
           {!!day.aiEval && <Text style={[st.ai, { color: c.ink, borderTopColor: c.line }]}>{day.aiEval}</Text>}
         </View>
 
+        <UsageGrid phone={day.phone} />
+
         <View style={[st.card, { borderColor: c.line }]} onLayout={(e) => (cardY.current = e.nativeEvent.layout.y)}>
           <Text style={[st.h2, { color: c.ink }]}>하루 마무리</Text>
           <Text style={[st.label, { color: c.ink }]}>메모</Text>
-          <TextInput multiline value={memo} onLayout={(e) => (fieldY.current.memo = e.nativeEvent.layout.y)} onFocus={() => reveal('memo')} onChangeText={(v) => saveText('memo', v)} placeholder="떠오른 것, 할 일, 기억할 것" placeholderTextColor={c.mute} style={[st.area, { borderColor: c.line, color: c.ink }]} />
+          <TextInput
+            multiline
+            value={memo}
+            onLayout={(e) => (fieldY.current.memo = e.nativeEvent.layout.y)}
+            onFocus={() => reveal('memo')}
+            onChangeText={(v) => saveText('memo', v)}
+            placeholder="떠오른 것, 할 일, 기억할 것"
+            placeholderTextColor={c.mute}
+            style={[st.area, { borderColor: c.line, color: c.ink }]}
+          />
           <Text style={[st.label, { color: c.ink }]}>일기</Text>
-          <TextInput multiline value={diary} onLayout={(e) => (fieldY.current.diary = e.nativeEvent.layout.y)} onFocus={() => reveal('diary')} onChangeText={(v) => saveText('diary', v)} placeholder="오늘 하루는 어땠나요?" placeholderTextColor={c.mute} style={[st.area, { borderColor: c.line, color: c.ink, minHeight: 150 }]} />
+          <TextInput
+            multiline
+            value={diary}
+            onLayout={(e) => (fieldY.current.diary = e.nativeEvent.layout.y)}
+            onFocus={() => reveal('diary')}
+            onChangeText={(v) => saveText('diary', v)}
+            placeholder="오늘 하루는 어땠나요?"
+            placeholderTextColor={c.mute}
+            style={[st.area, { borderColor: c.line, color: c.ink, minHeight: 150 }]}
+          />
           <AskBtn label="AI가 그린 오늘의 나" busy={busy === 'portrait'} onPress={() => ask('portrait')} />
           {day.portrait && <PortraitCard p={day.portrait} />}
         </View>

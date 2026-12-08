@@ -7,11 +7,18 @@
   new bottom `Modal` by hand: BottomSheet measures the safe area inside the popup, keeps at least a
   navigation-bar-height gap on Android, and closes when dragged down.
 - Top content uses `useSafeAreaInsets().top` (see `WeekStrip`).
+- There is no bottom tab bar: screens are reached from the ☰ menu (`src/components/AppMenu.tsx`), put
+  top right on every screen. So each screen keeps its own bottom content (input bars, the end of
+  scroll views) above `useSafeAreaInsets().bottom` itself; input bars drop that gap while the keyboard is up.
+- A new screen: add it to `ITEMS` in AppMenu and to the `Tabs.Screen` list in `src/app/_layout.tsx`.
 
 ## Gestures
 - In the browser build, react-native-gesture-handler detectors set `touch-action: none` and block
   touch scrolling; wrap them with `src/components/Gesture.tsx`, which leaves them out on web.
 - Timeline: tap empty space to add, tap an item to edit, long-press and drag an item to move it.
+- Today's top calendar (`WeekStrip`): pull down for more (day → week → month → full-screen month with
+  plan titles), push up for less, swipe sideways to move. The phone column is not on the Today screen;
+  app usage is on 마무리.
 
 ## Build and release
 - Build an APK only when the user asks ("빌드해줘").

@@ -85,7 +85,7 @@ export function ItemSheet({
       <Text style={[st.h, { color: c.ink }]}>{isNew ? `${fm(item.s)}에 추가` : `${NAME[kind]} 고치기${item.auto ? ' · 자동 기록' : ''}`}</Text>
       {isNew && (
         <View style={[st.row, { marginBottom: 2 }]}>
-          {(['plan', 'act', 'phone'] as const).map((k) => (
+          {(['plan', 'act'] as const).map((k) => (
             <Pressable
               key={k}
               accessibilityRole="button"

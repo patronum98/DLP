@@ -12,7 +12,6 @@ export function sim(a: string, b: string) {
   return false;
 }
 
-export const overlap = (a: { s: number; e: number }, b: { s: number; e: number }) =>
-  Math.max(0, Math.min(a.e, b.e) - Math.max(a.s, b.s));
+export const overlap = (a: { s: number; e: number }, b: { s: number; e: number }) => Math.max(0, Math.min(a.e, b.e) - Math.max(a.s, b.s));
 
 export const minutes = (list: Item[]) => list.reduce((s, x) => s + x.e - x.s, 0);

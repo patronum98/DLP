@@ -1,12 +1,13 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 // Gesture-handler's ScrollView lets a pinch on the timeline take over from scrolling.
 import { ScrollView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ItemSheet } from '../components/ItemSheet';
 import { Timeline } from '../components/Timeline';
-import { WeekStrip } from '../components/WeekStrip';
+import { WeekStrip, type CalMode } from '../components/WeekStrip';
 import { useTheme } from '../components/theme';
 import { deleteItems, editItem, run } from '../lib/commands';
 import { setSelected, useSelected } from '../lib/selected';
@@ -19,18 +20,7 @@ import type { Day, Item, Kind } from '../lib/types';
 /** Height of the timeline's column titles and zoom bar above the hours. */
 const TIMELINE_HEAD = 90;
 
-const EXAMPLES = [
-  '3시 운동 @헬스장 버스',
-  '오전 10시-12시 회의 @회사',
-  '실제 2시-4시 공부 @도서관',
-  '폰 10시 유튜브 40분',
-  '운동 완료',
-  '독서 못함',
-  '운동 5시로 변경',
-  '3시 운동 삭제',
-  '내일 9시 병원',
-  '메모 우유 사기',
-];
+const EXAMPLES = ['3시 운동 @헬스장 버스', '오전 10시-12시 회의 @회사', '실제 2시-4시 공부 @도서관', '운동 완료', '독서 못함', '운동 5시로 변경', '3시 운동 삭제', '내일 9시 병원', '메모 우유 사기'];
 
 export default function Today() {
   const c = useTheme();
@@ -49,8 +39,19 @@ export default function Today() {
   const scrollY = useRef(0);
   const viewH = useRef(0);
   const [viewHeight, setViewHeight] = useState(0);
-  // The month calendar is open: squeeze the day into the space that is left.
-  const [monthOpen, setMonthOpen] = useState(false);
+  // How much calendar is open at the top; with the month open the day is squeezed into the space left.
+  const [calMode, setCalMode] = useState<CalMode>('week');
+  // The bottom tab bar is gone, so the input bar keeps clear of the phone's navigation bar itself.
+  const insets = useSafeAreaInsets();
+  const [keyboard, setKeyboard] = useState(false);
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
+    const b = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
+    return () => {
+      a.remove();
+      b.remove();
+    };
+  }, []);
   const outerY = useRef(0);
   const innerY = useRef(0);
   const zoomStep = (ratio: number, focal: number | null, bodyY: number) => {
@@ -120,84 +121,90 @@ export default function Today() {
       <WeekStrip
         selected={date}
         onPick={setSelected}
-        onOpenChange={(open) => {
-          setMonthOpen(open);
+        mode={calMode}
+        onModeChange={(m) => {
+          setCalMode(m);
           // Bring the squeezed day into view.
-          if (open) requestAnimationFrame(() => scroll.current?.scrollTo({ y: outerY.current, animated: true }));
+          if (m === 'month') requestAnimationFrame(() => scroll.current?.scrollTo({ y: outerY.current, animated: true }));
         }}
       />
-      <ScrollView
-        ref={scroll}
-        scrollEnabled={!dragging}
-        contentContainerStyle={{ paddingBottom: 24 }}
-        keyboardShouldPersistTaps="handled"
-        scrollEventThrottle={16}
-        onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
-        onLayout={(e) => {
-          viewH.current = e.nativeEvent.layout.height;
-          setViewHeight(e.nativeEvent.layout.height);
-        }}
-      >
-        <View style={{ padding: 16 }} onLayout={(e) => (outerY.current = e.nativeEvent.layout.y)}>
-          {!!syncNote && <Text style={[st.note, { color: c.mute }]}>{syncNote}</Text>}
-          <View onLayout={(e) => (innerY.current = e.nativeEvent.layout.y)}>
-            <Timeline
-              day={day}
-              date={date}
-              plans={S.plans}
-              onPress={(kind, item) => setEdit({ kind, item })}
-              onDelete={remove}
-              onMove={move}
-              onDragging={(on) => setDragging(on)}
-              onAdd={(kind, s) => setEdit({ kind, isNew: true, item: { id: '', t: '', s, e: s + (kind === 'phone' ? 30 : 60), place: '', tr: '' } })}
-              onZoomStep={zoomStep}
-              fitHeight={monthOpen && viewHeight ? Math.max(120, viewHeight - 32 - TIMELINE_HEAD) : undefined}
-            />
-          </View>
-        </View>
-      </ScrollView>
+      {/* The full-screen calendar takes the whole screen: no day, no input bar. */}
+      {calMode !== 'full' && (
+        <>
+          <ScrollView
+            ref={scroll}
+            scrollEnabled={!dragging}
+            contentContainerStyle={{ paddingBottom: 24 }}
+            keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
+            onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
+            onLayout={(e) => {
+              viewH.current = e.nativeEvent.layout.height;
+              setViewHeight(e.nativeEvent.layout.height);
+            }}
+          >
+            <View style={{ padding: 16 }} onLayout={(e) => (outerY.current = e.nativeEvent.layout.y)}>
+              {!!syncNote && <Text style={[st.note, { color: c.mute }]}>{syncNote}</Text>}
+              <View onLayout={(e) => (innerY.current = e.nativeEvent.layout.y)}>
+                <Timeline
+                  day={day}
+                  date={date}
+                  plans={S.plans}
+                  onPress={(kind, item) => setEdit({ kind, item })}
+                  onDelete={remove}
+                  onMove={move}
+                  onDragging={(on) => setDragging(on)}
+                  onAdd={(kind, s) => setEdit({ kind, isNew: true, item: { id: '', t: '', s, e: s + 60, place: '', tr: '' } })}
+                  onZoomStep={zoomStep}
+                  fitHeight={calMode === 'month' && viewHeight ? Math.max(120, viewHeight - 32 - TIMELINE_HEAD) : undefined}
+                />
+              </View>
+            </View>
+          </ScrollView>
 
-      <View style={[st.dock, { backgroundColor: c.bg, borderTopColor: c.line, paddingBottom: 10 }]}>
-        {toast && (
-          <View style={st.toast}>
-            <Text style={{ flex: 1, color: toast.err ? c.ph : c.ink, fontWeight: toast.err ? '700' : '400' }}>{toast.msg}</Text>
-            {toast.undo && (
-              <Pressable
-                accessibilityRole="button"
-                hitSlop={10}
-                onPress={async () => {
-                  await saveDay(toast.undo!.date, toast.undo!.day);
-                  show({ msg: '되돌렸어요.' });
-                }}
-              >
-                <Text style={{ color: c.co, fontWeight: '700', textDecorationLine: 'underline' }}>되돌리기</Text>
-              </Pressable>
+          <View style={[st.dock, { backgroundColor: c.bg, borderTopColor: c.line, paddingBottom: 10 + (keyboard ? 0 : insets.bottom) }]}>
+            {toast && (
+              <View style={st.toast}>
+                <Text style={{ flex: 1, color: toast.err ? c.ph : c.ink, fontWeight: toast.err ? '700' : '400' }}>{toast.msg}</Text>
+                {toast.undo && (
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={10}
+                    onPress={async () => {
+                      await saveDay(toast.undo!.date, toast.undo!.day);
+                      show({ msg: '되돌렸어요.' });
+                    }}
+                  >
+                    <Text style={{ color: c.co, fontWeight: '700', textDecorationLine: 'underline' }}>되돌리기</Text>
+                  </Pressable>
+                )}
+              </View>
             )}
+            <View style={st.form}>
+              <TextInput
+                value={q}
+                onChangeText={setQ}
+                onSubmitEditing={submit}
+                returnKeyType="send"
+                placeholder="3시 운동 @헬스장 버스 · 운동 삭제"
+                placeholderTextColor={c.mute}
+                style={[st.input, { borderColor: c.co, color: c.ink }]}
+                accessibilityLabel="일정 입력"
+              />
+              <Pressable accessibilityRole="button" onPress={submit} disabled={busy} style={[st.send, { backgroundColor: c.co, opacity: busy ? 0.5 : 1 }]}>
+                <Text style={{ color: c.coInk, fontWeight: '700', fontSize: 16 }}>{busy ? '…' : '입력'}</Text>
+              </Pressable>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6, paddingTop: 8 }}>
+              {EXAMPLES.map((ex) => (
+                <Pressable key={ex} onPress={() => setQ(ex)} style={[st.chip, { borderColor: c.line }]}>
+                  <Text style={{ color: c.mute, fontSize: 13 }}>{ex}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
           </View>
-        )}
-        <View style={st.form}>
-          <TextInput
-            value={q}
-            onChangeText={setQ}
-            onSubmitEditing={submit}
-            returnKeyType="send"
-            placeholder="3시 운동 @헬스장 버스 · 운동 삭제"
-            placeholderTextColor={c.mute}
-            style={[st.input, { borderColor: c.co, color: c.ink }]}
-            accessibilityLabel="일정 입력"
-          />
-          <Pressable accessibilityRole="button" onPress={submit} disabled={busy} style={[st.send, { backgroundColor: c.co, opacity: busy ? 0.5 : 1 }]}>
-            <Text style={{ color: c.coInk, fontWeight: '700', fontSize: 16 }}>{busy ? '…' : '입력'}</Text>
-          </Pressable>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6, paddingTop: 8 }}>
-          {EXAMPLES.map((ex) => (
-            <Pressable key={ex} onPress={() => setQ(ex)} style={[st.chip, { borderColor: c.line }]}>
-              <Text style={{ color: c.mute, fontSize: 13 }}>{ex}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      </View>
+        </>
+      )}
       <ItemSheet date={date} target={edit} check={edit ? day.checks[edit.item.id] : undefined} onClose={() => setEdit(null)} onDelete={remove} />
     </KeyboardAvoidingView>
   );

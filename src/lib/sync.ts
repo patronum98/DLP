@@ -54,7 +54,7 @@ async function locationItems(date: string): Promise<{ items: Item[] }> {
     const min = (ms: number) => Math.round((ms - dayStart) / 60000);
     const items: Item[] = [];
     visits.forEach((v, i) => {
-      items.push({ id: `v-${v.s}`, s: min(v.s), e: min(v.e), t: v.name, place: v.name, tr: i > 0 ? trips.find((t) => t.e === v.s)?.mode ?? '' : '', auto: true });
+      items.push({ id: `v-${v.s}`, s: min(v.s), e: min(v.e), t: v.name, place: v.name, tr: i > 0 ? (trips.find((t) => t.e === v.s)?.mode ?? '') : '', auto: true });
     });
     for (const t of trips) {
       items.push({ id: `m-${t.s}`, s: min(t.s), e: min(t.e), t: `${t.mode} 이동 ${t.km.toFixed(1)}km`, place: '', tr: t.mode, auto: true, move: true });
@@ -81,8 +81,6 @@ async function phoneItems(date: string): Promise<{ items: Item[] | null; note?: 
     else merged.push({ app: x.appName, s: x.start, e: x.end });
   }
   const min = (ms: number) => Math.round((ms - start) / 60000);
-  const items = merged
-    .filter((x) => x.e - x.s >= MIN_SESSION)
-    .map((x) => ({ id: `p-${x.s}`, s: min(x.s), e: Math.max(min(x.e), min(x.s) + 1), t: x.app, place: '', tr: '', auto: true }));
+  const items = merged.filter((x) => x.e - x.s >= MIN_SESSION).map((x) => ({ id: `p-${x.s}`, s: min(x.s), e: Math.max(min(x.e), min(x.s) + 1), t: x.app, place: '', tr: '', auto: true }));
   return { items };
 }

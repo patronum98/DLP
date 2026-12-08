@@ -98,3 +98,11 @@ test('phone sessions group into blocks with per-app totals', async () => {
   assert.deepEqual(placed.map((p) => p.lanes), [2, 2]);
   assert.deepEqual(lanes([it('a', 600, 603), it('b', 605, 608)], 0).map((p) => p.lanes), [1, 1]);
 });
+
+test('todos: open items newest first, finished ones after, most recently finished first', async () => {
+  const { sortTodos } = await import('../src/lib/todos');
+  const t = (id: string, createdAt: number, done = false, doneAt?: number) => ({ id, text: id, createdAt, done, doneAt });
+  const { open, done } = sortTodos([t('a', 1), t('b', 3), t('c', 2, true, 10), t('d', 4, true, 20)]);
+  assert.deepEqual(open.map((x) => x.id), ['b', 'a']);
+  assert.deepEqual(done.map((x) => x.id), ['d', 'c']);
+});

@@ -4,6 +4,7 @@ import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import UsageStats from '../../modules/usage-stats';
+import { MenuButton } from '../components/AppMenu';
 import { useTheme } from '../components/theme';
 import { getApiKey, setApiKey } from '../lib/ai';
 import { currentPosition, isTracking, startTracking, stopTracking } from '../lib/location';
@@ -68,8 +69,11 @@ export default function SettingsScreen() {
   const t = { color: c.ink };
   const m = { color: c.mute };
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 18 }} keyboardShouldPersistTaps="handled">
-      <Text style={[st.h1, t]}>설정</Text>
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32, gap: 18 }} keyboardShouldPersistTaps="handled">
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Text style={[st.h1, t, { flex: 1 }]}>설정</Text>
+        <MenuButton />
+      </View>
       {!!msg && <Text style={{ color: c.ph, fontWeight: '700' }}>{msg}</Text>}
 
       <View style={[st.card, { borderColor: c.line }]}>
@@ -87,7 +91,13 @@ export default function SettingsScreen() {
         <Text style={[st.h2, t]}>자주 가는 곳</Text>
         <Text style={[st.p, m]}>지금 있는 곳에 이름을 붙이면, 그 근처(150m)에 머문 기록이 이 이름으로 남아요.</Text>
         <View style={[st.row, { marginTop: 10 }]}>
-          <TextInput value={placeName} onChangeText={setPlaceName} placeholder="예: 집, 회사, 헬스장" placeholderTextColor={c.mute} style={[st.input, { borderColor: c.line, color: c.ink, flex: 1 }]} />
+          <TextInput
+            value={placeName}
+            onChangeText={setPlaceName}
+            placeholder="예: 집, 회사, 헬스장"
+            placeholderTextColor={c.mute}
+            style={[st.input, { borderColor: c.line, color: c.ink, flex: 1 }]}
+          />
           <Btn label="지금 위치로 저장" onPress={addPlace} />
         </View>
         {places.map((p) => (
@@ -123,7 +133,16 @@ export default function SettingsScreen() {
         <Text style={[st.h2, t]}>Claude 연결</Text>
         <Text style={[st.p, m]}>AI 평가, 오늘의 나 그리기, 어려운 문장 해석에 쓰여요. 키는 휴대폰의 보안 저장소에만 보관돼요. {hasKey ? '지금 키가 저장되어 있어요.' : '아직 키가 없어요.'}</Text>
         <View style={[st.row, { marginTop: 10 }]}>
-          <TextInput value={key} onChangeText={setKey} placeholder="sk-ant-…" placeholderTextColor={c.mute} secureTextEntry autoCapitalize="none" autoCorrect={false} style={[st.input, { borderColor: c.line, color: c.ink, flex: 1 }]} />
+          <TextInput
+            value={key}
+            onChangeText={setKey}
+            placeholder="sk-ant-…"
+            placeholderTextColor={c.mute}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={[st.input, { borderColor: c.line, color: c.ink, flex: 1 }]}
+          />
           <Btn
             label={key ? '저장' : hasKey ? '키 지우기' : '저장'}
             onPress={async () => {

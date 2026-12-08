@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 
-import { emptyDay, type Day } from './types';
+import { emptyDay, type Day, type Item } from './types';
 
 /**
  * Everything stays on the phone, in AsyncStorage: one key per day, plus settings.
@@ -137,4 +137,35 @@ export async function loadSettings(): Promise<Settings> {
 
 export async function saveSettings(s: Settings) {
   await AsyncStorage.setItem(SETTINGS, JSON.stringify(s));
+}
+
+/** The plan items of each given date, refreshed whenever any day is saved (for the full-screen calendar). */
+export function usePlansFor(dates: string[]) {
+  const [plans, setPlans] = useState<Record<string, Item[]>>({});
+  const key = dates.join(',');
+  useEffect(() => {
+    let live = true;
+    const load = async () => {
+      const out: Record<string, Item[]> = {};
+      const missing = dates.filter((d) => !cache.has(d));
+      try {
+        for (const [k, raw] of await AsyncStorage.multiGet(missing.map(dayKey))) if (raw) cache.set(k.slice(4), normalize(JSON.parse(raw)));
+      } catch {
+        // Unreadable storage: show the days without plans.
+      }
+      for (const d of dates) {
+        const day = cache.get(d);
+        if (day?.plan.length) out[d] = [...day.plan].sort((a, b) => a.s - b.s);
+      }
+      if (live) setPlans(out);
+    };
+    void load();
+    anyChange.add(load);
+    return () => {
+      live = false;
+      anyChange.delete(load);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return plans;
 }

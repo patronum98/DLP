@@ -1,7 +1,6 @@
 /** [epoch ms, lat, lon, accuracy m, speed m/s or -1] */
 export type Point = [number, number, number, number, number];
 
-
 const R = 6371000;
 export function meters(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
   const toRad = (x: number) => (x * Math.PI) / 180;
@@ -93,4 +92,3 @@ export function guessMode(kmh: number, longestGapMin: number, km: number, topKmh
   if (topKmh >= 28 || kmh >= 25) return '차·버스';
   return kmh < 7 ? '도보' : '자전거';
 }
-

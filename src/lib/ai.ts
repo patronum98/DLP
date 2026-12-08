@@ -68,7 +68,10 @@ export async function evaluate(day: Day, date: string): Promise<string> {
       ],
     }),
   );
-  return r.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').trim();
+  return r.content
+    .flatMap((b) => (b.type === 'text' ? [b.text] : []))
+    .join('')
+    .trim();
 }
 
 const SYMBOLS = ['book', 'cup', 'dumbbell', 'heart', 'star', 'phone', 'shoe', 'pen', 'moon', 'leaf'] as const;

@@ -38,6 +38,7 @@ export function Timeline({
   onDragging,
   onZoomStep,
   fitHeight,
+  showPhone = false,
 }: {
   day: Day;
   date: string;
@@ -54,6 +55,8 @@ export function Timeline({
   onZoomStep?: (ratio: number, focalY: number | null, bodyY: number) => void;
   /** When set, draw the whole day within this many points (used while the month calendar is open). */
   fitHeight?: number;
+  /** Draw the phone column too (the Today screen leaves it out). */
+  showPhone?: boolean;
 }) {
   const c = useTheme();
   // userZ is the zoom the person chose; Z is what is drawn (smaller while squeezed to fit).
@@ -86,7 +89,7 @@ export function Timeline({
     onUpdate: (e) => !fitHeight && apply(base.current * e.scale, e.focalY),
   });
 
-  const all = [...day.plan, ...day.act, ...day.phone];
+  const all = [...day.plan, ...day.act, ...(showPhone ? day.phone : [])];
   let h0 = 6;
   let h1 = 24;
   for (const x of all) {
@@ -276,7 +279,6 @@ export function Timeline({
     </View>
   );
 
-  const totals = appTotals(day.phone);
   const zoomBtn = (label: string, dir: 1 | -1, a11y: string) => (
     <Pressable
       accessibilityRole="button"
@@ -298,7 +300,7 @@ export function Timeline({
           <View style={{ width: GUTTER }} />
           <Head label="계획" swatch={{ borderWidth: 1.5, borderColor: c.co, backgroundColor: c.coTint }} color={c.ink} flex={1} />
           <Head label="실제" swatch={{ backgroundColor: c.co }} color={c.ink} flex={1} />
-          <Head label="폰" swatch={{ backgroundColor: c.ph }} color={c.ink} flex={0.8} />
+          {showPhone && <Head label="폰" swatch={{ backgroundColor: c.ph }} color={c.ink} flex={0.8} />}
         </View>
         <View style={[st.zoomBar, { borderBottomColor: c.line }]}>
           <Text style={{ color: c.mute, fontSize: 12, flex: 1 }}>{fitHeight ? '하루 전체 보기 · 달력을 접으면 원래 크기로' : '빈 곳 눌러 추가 · 꾹 눌러 끌면 이동'}</Text>
@@ -321,13 +323,11 @@ export function Timeline({
             </View>
             <View style={{ flex: 1 }}>{column('plan')}</View>
             <View style={{ flex: 1 }}>{column('act')}</View>
-            <View style={{ flex: 0.8 }}>{phone}</View>
+            {showPhone && <View style={{ flex: 0.8 }}>{phone}</View>}
             {now > h0 * 60 && now < h1 * 60 && <View pointerEvents="none" style={[st.now, { top: top(now), left: GUTTER, backgroundColor: c.ph }]} />}
           </View>
         </Gesture>
       </View>
-
-      {totals.length > 0 && <UsageGrid totals={totals} c={c} />}
 
       <BlockSheet
         block={block}
@@ -363,7 +363,10 @@ function AppTile({ a, share, c, size }: { a: AppUse; share: number; c: Theme; si
 const short = (m: number) => `${Math.round(m)}분`;
 
 /** The day's phone use per app, one square each, most used first. */
-function UsageGrid({ totals, c }: { totals: AppUse[]; c: Theme }) {
+export function UsageGrid({ phone }: { phone: Item[] }) {
+  const c = useTheme();
+  const totals = appTotals(phone);
+  if (!totals.length) return null;
   const sum = totals.reduce((n, a) => n + a.min, 0);
   const max = totals[0].min || 1;
   return (
