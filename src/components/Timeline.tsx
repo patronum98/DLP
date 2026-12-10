@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from './BottomSheet';
 import { itemColors } from './ColorPicker';
+import { swipeNav } from './SwipeNav';
 
 import { appTotals, lanes, phoneBlocks, type AppUse, type PhoneBlock } from '../lib/layout';
 import type { PlanStatus } from '../lib/stats';
@@ -102,24 +103,25 @@ export function Timeline({
   // Empty space in a column is a button: tap to add an item starting there.
   const snap = Z >= 4 ? 5 : 15;
   const tapLayer = (kind: Kind) =>
-    addKinds?.includes(kind) && onAdd && (
-    <Pressable
-      ref={(r) => {
-        layers.current[kind] = r;
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={`${kind === 'plan' ? '계획' : kind === 'act' ? '실제' : '폰'} 추가`}
-      onPress={(e) => {
-        // Measure the column on tap: locationY is not reliable everywhere, pageY minus the column's top is.
-        const pageY = e.nativeEvent.pageY;
-        layers.current[kind]?.measure((_x, _y, _w, _h, _px, py) => {
-          const m = h0 * 60 + (pageY - py) / Z;
-          if (Number.isFinite(m)) onAdd?.(kind, Math.max(h0 * 60, Math.floor(m / snap) * snap));
-        });
-      }}
-      style={({ pressed }) => [StyleSheet.absoluteFill, { backgroundColor: pressed ? c.soft : 'transparent' }]}
-    />
-  );
+    addKinds?.includes(kind) &&
+    onAdd && (
+      <Pressable
+        ref={(r) => {
+          layers.current[kind] = r;
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${kind === 'plan' ? '계획' : kind === 'act' ? '실제' : '폰'} 추가`}
+        onPress={(e) => {
+          // Measure the column on tap: locationY is not reliable everywhere, pageY minus the column's top is.
+          const pageY = e.nativeEvent.pageY;
+          layers.current[kind]?.measure((_x, _y, _w, _h, _px, py) => {
+            const m = h0 * 60 + (pageY - py) / Z;
+            if (Number.isFinite(m)) onAdd?.(kind, Math.max(h0 * 60, Math.floor(m / snap) * snap));
+          });
+        }}
+        style={({ pressed }) => [StyleSheet.absoluteFill, { backgroundColor: pressed ? c.soft : 'transparent' }]}
+      />
+    );
 
   // ---- long-press drag to move ----
   const dragSnap = Z >= 1.6 ? 5 : 15;
@@ -131,6 +133,7 @@ export function Timeline({
   }
   function startDrag(kind: Kind, x: Item, pageY: number) {
     setDrag({ kind, x, y0: pageY, dy: 0 });
+    swipeNav.held = true;
     onDragging?.(true);
   }
   function moveDrag(pageY: number) {
@@ -139,6 +142,7 @@ export function Timeline({
   }
   function endDrag(commit: boolean) {
     const d = dragRef.current;
+    swipeNav.held = false;
     if (!d) return;
     setDrag(null);
     onDragging?.(false);
@@ -283,31 +287,31 @@ export function Timeline({
             {fitHeight ? '하루 전체 보기 · 달력을 접으면 원래 크기로' : `빈 곳을 누르면 ${addKinds?.includes('plan') ? '계획' : '한 일'} 추가 · 꾹 눌러 끌면 이동`}
           </Text>
         )}
-          <View
-            style={{ flexDirection: 'row', height }}
-            onLayout={(e) => {
-              bodyY.current = e.nativeEvent.layout.y;
-              autoScroll();
-            }}
-            {...dragHandlers}
-          >
-            <View style={{ width: GUTTER }}>
-              {ticks
-                .filter((m) => m % labelStep === 0)
-                .map((m) => {
-                  const hour = m % 60 === 0;
-                  return (
-                    <Text key={m} style={[st.hour, { top: top(m) - (m === h0 * 60 ? 0 : 8), color: c.mute, fontSize: hour ? 12 : 10, fontWeight: hour ? '600' : '400' }]}>
-                      {hour ? (m === 1440 ? '24' : pad(Math.floor(m / 60) % 24)) : `:${pad(m % 60)}`}
-                    </Text>
-                  );
-                })}
-            </View>
-            {columns.includes('plan') && <View style={{ flex: 1 }}>{column('plan')}</View>}
-            {columns.includes('act') && <View style={{ flex: 1 }}>{column('act')}</View>}
-            {showPhone && <View style={{ flex: 0.8 }}>{phone}</View>}
-            {now > h0 * 60 && now < h1 * 60 && <View pointerEvents="none" style={[st.now, { top: top(now), left: GUTTER, backgroundColor: c.ph }]} />}
+        <View
+          style={{ flexDirection: 'row', height }}
+          onLayout={(e) => {
+            bodyY.current = e.nativeEvent.layout.y;
+            autoScroll();
+          }}
+          {...dragHandlers}
+        >
+          <View style={{ width: GUTTER }}>
+            {ticks
+              .filter((m) => m % labelStep === 0)
+              .map((m) => {
+                const hour = m % 60 === 0;
+                return (
+                  <Text key={m} style={[st.hour, { top: top(m) - (m === h0 * 60 ? 0 : 8), color: c.mute, fontSize: hour ? 12 : 10, fontWeight: hour ? '600' : '400' }]}>
+                    {hour ? (m === 1440 ? '24' : pad(Math.floor(m / 60) % 24)) : `:${pad(m % 60)}`}
+                  </Text>
+                );
+              })}
           </View>
+          {columns.includes('plan') && <View style={{ flex: 1 }}>{column('plan')}</View>}
+          {columns.includes('act') && <View style={{ flex: 1 }}>{column('act')}</View>}
+          {showPhone && <View style={{ flex: 0.8 }}>{phone}</View>}
+          {now > h0 * 60 && now < h1 * 60 && <View pointerEvents="none" style={[st.now, { top: top(now), left: GUTTER, backgroundColor: c.ph }]} />}
+        </View>
       </View>
 
       <BlockSheet

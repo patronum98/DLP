@@ -1,7 +1,8 @@
 import { parseWithClaude } from './ai';
 import { overlap, sim } from './match';
 import { parse, type Command } from './parse';
-import { loadDay, saveDay, updateDay } from './store';
+import { pastPlans } from './past';
+import { loadDay, saveDay, scheduledDays, updateDay } from './store';
 import { addDays, fm, uid } from './time';
 import { NAME, type Day, type Item, type Kind } from './types';
 
@@ -22,7 +23,8 @@ function remove(d: Day, kind: Kind, ids: Set<string>) {
 export async function run(text: string, viewing: string, only?: 'plan'): Promise<Result> {
   let r = parse(text);
   // 계획하기 writes plans only: no 실제, phone or notes, and no ticking plans off (that records 실제).
-  if (only && (r.kind !== 'plan' || r.op === 'note' || r.op === 'done' || r.op === 'miss')) return { ok: false, msg: '계획하기에서는 계획만 적을 수 있어요. 예: 3시 운동 · 운동 5시로 변경 · 3시 운동 삭제', date: viewing };
+  if (only && (r.kind !== 'plan' || r.op === 'note' || r.op === 'done' || r.op === 'miss'))
+    return { ok: false, msg: '계획하기에서는 계획만 적을 수 있어요. 예: 3시 운동 · 운동 5시로 변경 · 3시 운동 삭제', date: viewing };
   const date = r.off ? addDays(viewing, r.off) : viewing;
   const before = structuredClone(await loadDay(date));
   const fail = (msg: string): Result => ({ ok: false, msg, date });
@@ -118,4 +120,32 @@ export function deleteItem(date: string, kind: Kind, id: string) {
 
 export function deleteItems(date: string, kind: Kind, ids: string[]) {
   return updateDay(date, (d) => remove(d, kind, new Set(ids)));
+}
+
+/**
+ * Deletes past plans from the given days, or from every day up to today with 'all'.
+ * Returns how many went and each changed day as it was, for undo.
+ */
+export async function clearPastPlans(dates: string[] | 'all', today: string, now: number) {
+  const list = dates === 'all' ? [...(await scheduledDays())].filter((d) => d <= today) : dates;
+  const undo: { date: string; day: Day }[] = [];
+  let count = 0;
+  for (const date of list) {
+    const before = await loadDay(date);
+    const gone = pastPlans(before.plan, date, today, now);
+    if (!gone.length) continue;
+    const d = structuredClone(before);
+    remove(d, 'plan', new Set(gone.map((x) => x.id)));
+    undo.push({ date, day: structuredClone(before) });
+    await saveDay(date, d);
+    count += gone.length;
+  }
+  return { count, undo };
+}
+
+/** How many past plans clearPastPlans('all') would delete. */
+export async function countPastPlans(today: string, now: number) {
+  let n = 0;
+  for (const date of await scheduledDays()) if (date <= today) n += pastPlans((await loadDay(date)).plan, date, today, now).length;
+  return n;
 }

@@ -7,7 +7,7 @@ import { fm } from '../lib/time';
 import type { Day, Item, Kind } from '../lib/types';
 import { useTheme } from './theme';
 
-export type Toast = { msg: string; err?: boolean; undo?: { date: string; day: Day } };
+export type Toast = { msg: string; err?: boolean; undo?: { date: string; day: Day } | { date: string; day: Day }[] };
 
 /**
  * Deleting and moving items on a timeline, each with an undo in a short message.
@@ -50,7 +50,7 @@ export function ToastLine({ toast, onShow }: { toast: Toast | null; onShow: (t: 
           accessibilityRole="button"
           hitSlop={10}
           onPress={async () => {
-            await saveDay(toast.undo!.date, toast.undo!.day);
+            for (const u of ([] as { date: string; day: Day }[]).concat(toast.undo!)) await saveDay(u.date, u.day);
             onShow({ msg: '되돌렸어요.' });
           }}
         >

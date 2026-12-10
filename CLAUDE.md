@@ -8,9 +8,12 @@
   navigation-bar-height gap on Android, and closes when dragged down.
 - Top content uses `useSafeAreaInsets().top` (see `WeekStrip`).
 - There is no bottom tab bar: screens are reached from the ☰ menu (`src/components/AppMenu.tsx`), put
-  top right on every screen. So each screen keeps its own bottom content (input bars, the end of
+  top right on every screen, or by swiping sideways (`src/components/SwipeNav.tsx`, order in `SCREENS`:
+  오늘 → 계획하기 → 피드백 → 설정). Something that owns a sideways drag sets `swipeNav.held` (timeline item drag). So each screen keeps its own bottom content (input bars, the end of
   scroll views) above `useSafeAreaInsets().bottom` itself; input bars drop that gap while the keyboard is up.
-- A new screen: add it to `ITEMS` in AppMenu and to the `Tabs.Screen` list in `src/app/_layout.tsx`.
+- A new screen: add it to `ITEMS` in AppMenu, `SCREENS` in SwipeNav and the `Tabs.Screen` list in `src/app/_layout.tsx`.
+- Today's bottom is `TodoBar`: one dot per open to-do; push up or tap for the to-do sheet (ticking removes a dot).
+  It carries the `insets.bottom` gap for that screen.
 
 ## Gestures
 - In the browser build, react-native-gesture-handler detectors set `touch-action: none` and block
@@ -32,7 +35,9 @@
 ## 계획하기 (`src/app/plan.tsx`)
 - First tab 시간표 (`src/components/PlanTimetable.tsx`): one day's plans only (`columns={['plan']}`), a date
   ‹ › row, a prompt run with `run(text, date, 'plan')`, which refuses 실제, notes and 했어/못했어 checks.
-  ItemSheet gets `kinds={['plan']} planning` (no 실제 segment, no 체크).
+  ItemSheet gets `kinds={['plan']} planning` (no 실제 segment, no 체크). "지난 일정 삭제" clears finished plans of
+  the day or of every day up to now (`pastPlans` in `src/lib/past.ts`, tested; `clearPastPlans` with undo).
+  `/plan?tab=todos` opens a list tab.
 - Three lists in `src/lib/todos.ts`, stored under `todos`, `goals`, `donts`: to-dos and goals carry an
   optional deadline (`due`, YYYY-MM-DD) picked in a BottomSheet with `DateTimeWheel dateOnly`.
 

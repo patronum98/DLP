@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { run } from '../lib/commands';
+import { clearPastPlans, countPastPlans, run } from '../lib/commands';
+import { pastPlans } from '../lib/past';
 import { stats } from '../lib/stats';
 import { useDay } from '../lib/store';
 import { addDays, fromYmd, nowMin, today, WEEKDAY } from '../lib/time';
 import type { Item, Kind } from '../lib/types';
+import { BottomSheet } from './BottomSheet';
 import { CalendarSheet } from './CalendarSheet';
 import { ToastLine, useDayEdits } from './DayToast';
 import { ItemSheet } from './ItemSheet';
@@ -23,6 +25,7 @@ export function PlanTimetable({ bottom }: { bottom: number }) {
   const [edit, setEdit] = useState<{ kind: Kind; item: Item; isNew?: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [pick, setPick] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [q, setQ] = useState('');
   const { toast, show, remove, move } = useDayEdits(date, day);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -75,6 +78,9 @@ export function PlanTimetable({ bottom }: { bottom: number }) {
             <Text style={{ color: c.ink, fontWeight: '700', fontSize: 13 }}>오늘</Text>
           </Pressable>
         )}
+        <Pressable accessibilityRole="button" accessibilityLabel="지난 일정 지우기" onPress={() => setClearing(true)} style={[st.todayBtn, { borderColor: c.line }]}>
+          <Text style={{ color: c.ph, fontWeight: '700', fontSize: 13 }}>지난 일정 삭제</Text>
+        </Pressable>
       </View>
 
       <ScrollView
@@ -139,15 +145,70 @@ export function PlanTimetable({ bottom }: { bottom: number }) {
         }}
         onClose={() => setPick(false)}
       />
+      {clearing && (
+        <PastSheet
+          date={date}
+          label={label}
+          dayCount={pastPlans(day.plan, date, today(), nowMin(today())).length}
+          onClose={() => setClearing(false)}
+          onDone={(r) => {
+            setClearing(false);
+            show(r.count ? { msg: `지난 일정 ${r.count}개를 지웠어요.`, undo: r.undo } : { msg: '지울 지난 일정이 없어요.' });
+          }}
+        />
+      )}
       <ItemSheet date={date} target={edit} kinds={['plan']} planning onClose={() => setEdit(null)} onDelete={remove} />
     </View>
   );
 }
 
+/** Choose what to clear: this day's finished plans, or every finished plan up to now. */
+function PastSheet({
+  date,
+  label,
+  dayCount,
+  onClose,
+  onDone,
+}: {
+  date: string;
+  label: string;
+  dayCount: number;
+  onClose: () => void;
+  onDone: (r: Awaited<ReturnType<typeof clearPastPlans>>) => void;
+}) {
+  const c = useTheme();
+  const [all, setAll] = useState<number | null>(null);
+  useEffect(() => {
+    countPastPlans(today(), nowMin(today())).then(setAll, () => setAll(0));
+  }, []);
+  const go = async (which: string[] | 'all') => onDone(await clearPastPlans(which, today(), nowMin(today())));
+  const Option = ({ text, n, onPress }: { text: string; n: number | null; onPress: () => void }) => (
+    <Pressable accessibilityRole="button" disabled={!n} onPress={onPress} style={({ pressed }) => [st.option, { borderColor: c.line, opacity: !n ? 0.45 : pressed ? 0.7 : 1 }]}>
+      <Text style={{ color: c.ink, fontSize: 16, fontWeight: '700', flex: 1 }}>{text}</Text>
+      <Text style={{ color: n ? c.ph : c.mute, fontSize: 15, fontWeight: '800' }}>{n == null ? '…' : `${n}개`}</Text>
+    </Pressable>
+  );
+  return (
+    <BottomSheet onClose={onClose}>
+      <Text style={{ color: c.ink, fontSize: 20, fontWeight: '800' }}>지난 일정 지우기</Text>
+      <Text style={{ color: c.mute, fontSize: 13, marginTop: 6, marginBottom: 12 }}>
+        이미 끝난 계획을 지워요. 앞으로의 일정은 그대로예요. 지운 계획은 피드백에서도 빠지고, 지운 직후에는 되돌릴 수 있어요.
+      </Text>
+      <Option text={`${label}의 지난 일정`} n={dayCount} onPress={() => go([date])} />
+      <Option text="지금까지의 모든 지난 일정" n={all} onPress={() => go('all')} />
+      <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [st.cancel, { backgroundColor: c.soft, opacity: pressed ? 0.7 : 1 }]}>
+        <Text style={{ color: c.ink, fontWeight: '700', fontSize: 15 }}>취소</Text>
+      </Pressable>
+    </BottomSheet>
+  );
+}
+
 const st = StyleSheet.create({
+  option: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, minHeight: 54, marginBottom: 8 },
+  cancel: { minHeight: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   nav: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingTop: 8 },
   arrow: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
-  dateBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  dateBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, flexShrink: 1 },
   todayBtn: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, minHeight: 32, justifyContent: 'center', marginRight: 8 },
   dock: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 10 },
   form: { flexDirection: 'row', gap: 8 },

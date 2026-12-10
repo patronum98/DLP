@@ -1,11 +1,11 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ToastLine, useDayEdits } from '../components/DayToast';
 import { ItemSheet } from '../components/ItemSheet';
 import { Timeline } from '../components/Timeline';
+import { TodoBar } from '../components/TodoBar';
 import { WeekStrip, type CalMode } from '../components/WeekStrip';
 import { useTheme } from '../components/theme';
 import { setSelected, useSelected } from '../lib/selected';
@@ -23,7 +23,6 @@ const TIMELINE_HEAD = 70;
  */
 export default function Today() {
   const c = useTheme();
-  const insets = useSafeAreaInsets();
   const date = useSelected();
   const [day] = useDay(date);
   const [edit, setEdit] = useState<{ kind: Kind; item: Item; isNew?: boolean } | null>(null);
@@ -71,7 +70,7 @@ export default function Today() {
         <ScrollView
           ref={scroll}
           scrollEnabled={!dragging}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+          contentContainerStyle={{ paddingBottom: 24 }}
           onLayout={(e) => {
             viewH.current = e.nativeEvent.layout.height;
             setViewHeight(e.nativeEvent.layout.height);
@@ -101,10 +100,12 @@ export default function Today() {
         </ScrollView>
       )}
       {toast && (
-        <View style={[st.toastBar, { backgroundColor: c.bg, borderTopColor: c.line, paddingBottom: 10 + insets.bottom }]}>
+        <View style={[st.toastBar, { backgroundColor: c.bg, borderTopColor: c.line }]}>
           <ToastLine toast={toast} onShow={show} />
         </View>
       )}
+      {/* To-dos as dots; it keeps itself above the phone's navigation bar. */}
+      {calMode !== 'full' && <TodoBar />}
       <ItemSheet date={date} target={edit} kinds={['act']} check={edit ? day.checks[edit.item.id] : undefined} onClose={() => setEdit(null)} onDelete={remove} />
     </View>
   );
@@ -112,5 +113,5 @@ export default function Today() {
 
 const st = StyleSheet.create({
   note: { fontSize: 13, marginBottom: 8, paddingHorizontal: 12 },
-  toastBar: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 10 },
+  toastBar: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 8 },
 });

@@ -183,9 +183,10 @@ const pct = (v: number | null) => (v == null ? '-' : `${Math.round(v * 100)}%`);
 export function periodNotes(A: Aggregate): string[] {
   const out: string[] = [];
   const unit = A.range.kind === 'year' ? '올해' : A.range.kind === 'month' ? '이번 달' : '이번 주';
-  if (!A.recordedDays) return [`${unit}에는 아직 기록이 없어요. 오늘 화면에서 계획을 넣으면 여기에 모여요.`];
+  if (!A.recordedDays) return [`${unit}에는 아직 기록이 없어요. 계획하기에서 계획을 넣으면 여기에 모여요.`];
   out.push(`${A.elapsed}일 중 ${A.recordedDays}일 기록했어요.`);
-  if (A.judged) out.push(`지나간 계획 ${A.judged}개 중 ${A.done}개를 지켰고${A.part ? `, ${A.part}개는 일부만` : ''}${A.miss ? `, ${A.miss}개는 놓쳤어요.` : '어요.'}`.replace('지켰고어요', '지켰어요'));
+  if (A.judged)
+    out.push(`지나간 계획 ${A.judged}개 중 ${A.done}개를 지켰고${A.part ? `, ${A.part}개는 일부만` : ''}${A.miss ? `, ${A.miss}개는 놓쳤어요.` : '어요.'}`.replace('지켰고어요', '지켰어요'));
   const often = A.topPlans.filter((p) => p.n >= 2);
   const weak = often.filter((p) => p.done / p.n < 0.5).sort((a, b) => a.done / a.n - b.done / b.n)[0];
   const strong = often.filter((p) => p.done / p.n >= 0.7)[0];

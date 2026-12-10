@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,6 +40,11 @@ export default function PlanScreen() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<ListName | 'timetable'>('timetable');
+  // Today's to-do bar opens this screen on the 할 일 tab.
+  const { tab: asked, at } = useLocalSearchParams<{ tab?: string; at?: string }>();
+  useEffect(() => {
+    if (asked === 'todos' || asked === 'goals' || asked === 'donts' || asked === 'timetable') setView(asked);
+  }, [asked, at]);
   // The list tabs keep their last list while the timetable is shown.
   const tab: ListName = view === 'timetable' ? 'todos' : view;
   const setTab = setView;

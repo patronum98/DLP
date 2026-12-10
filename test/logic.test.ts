@@ -180,3 +180,18 @@ test('period ranges and feedback totals', async () => {
   assert.equal(aggregate(periodRange('year', '2026-12-08'), days, '2026-12-08').bars[11].score != null, true);
   assert.match(periodBrief(A, emptyReflection()), /운동 3번 중 2번 지킴/);
 });
+
+test('past plans: all of an earlier day, the ended ones today, none of a later day', async () => {
+  const { pastPlans } = await import('../src/lib/past');
+  const it = (id: string, s: number, e: number) => ({ id, s, e, t: id, place: '', tr: '' });
+  const plans = [it('a', 540, 600), it('b', 600, 720), it('c', 900, 960)];
+  assert.deepEqual(
+    pastPlans(plans, '2026-12-09', '2026-12-10', 650).map((x) => x.id),
+    ['a', 'b', 'c'],
+  );
+  assert.deepEqual(
+    pastPlans(plans, '2026-12-10', '2026-12-10', 720).map((x) => x.id),
+    ['a', 'b'],
+  );
+  assert.deepEqual(pastPlans(plans, '2026-12-11', '2026-12-10', 720), []);
+});
