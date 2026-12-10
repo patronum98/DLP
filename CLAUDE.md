@@ -38,5 +38,6 @@
 
 ## Build and release
 - Build an APK only when the user asks ("빌드해줘").
-- Web preview / claude.ai artifact: `npm i --no-save react-native-web react-dom && node scripts/build-artifact.mjs`.
+- Web preview / claude.ai artifact: `npm i --no-save react-native-web react-dom@<react's exact version> && node scripts/build-artifact.mjs`
+  (the script stops if react-dom differs from react: a mismatch shows a blank page).
 - Checks: `npm run typecheck`, `npm test`.

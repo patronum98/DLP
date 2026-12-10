@@ -1,8 +1,18 @@
 // Builds the web version of the app as one self-contained index.html (for publishing as a claude.ai artifact).
-// Usage: node scripts/build-artifact.mjs [outDir]   (needs react-native-web and react-dom installed, e.g. `npm i --no-save react-native-web react-dom`)
+// Usage: node scripts/build-artifact.mjs [outDir]   (needs react-native-web and react-dom at react's exact version, e.g. `npm i --no-save react-native-web react-dom@<react version>`)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
+
+// A react-dom that differs from react by even a patch release crashes the page with a blank screen (React error 527).
+const req = createRequire(import.meta.url);
+const reactV = req('react/package.json').version;
+const domV = req('react-dom/package.json').version;
+if (reactV !== domV) {
+  console.error(`react ${reactV} but react-dom ${domV}: run npm i --no-save react-native-web react-dom@${reactV}`);
+  process.exit(1);
+}
 
 const out = resolve(process.argv[2] ?? 'dist-artifact');
 const tmp = join(out, '.export');
