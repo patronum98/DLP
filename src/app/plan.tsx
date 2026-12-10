@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MenuButton } from '../components/AppMenu';
 import { BottomSheet } from '../components/BottomSheet';
 import { DateTimeWheel } from '../components/DateTimeWheel';
+import { PlanTimetable } from '../components/PlanTimetable';
 import { useTheme, type Theme } from '../components/theme';
 import { today } from '../lib/time';
 import { addTodo, clearDone, deleteTodo, dueLabel, duePresets, editTodo, saveList, sortTodos, toggleTodo, useList, type ListName, type Todo } from '../lib/todos';
@@ -33,11 +34,14 @@ const TABS: { name: ListName; label: string; hint: string; placeholder: string; 
   },
 ];
 
-/** 계획하기: to-dos with deadlines, long-term goals, and things not to do. */
+/** 계획하기: a day's timetable of plans, to-dos with deadlines, long-term goals, and things not to do. */
 export default function PlanScreen() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<ListName>('todos');
+  const [view, setView] = useState<ListName | 'timetable'>('timetable');
+  // The list tabs keep their last list while the timetable is shown.
+  const tab: ListName = view === 'timetable' ? 'todos' : view;
+  const setTab = setView;
   const T = TABS.find((x) => x.name === tab)!;
   const lists = { todos: useList('todos'), goals: useList('goals'), donts: useList('donts') };
   const { open, done } = sortTodos(lists[tab]);
@@ -104,8 +108,19 @@ export default function PlanScreen() {
         <MenuButton />
       </View>
       <View accessibilityRole="tablist" style={[st.seg, { backgroundColor: c.soft }]}>
+        <Pressable
+          accessibilityRole="tab"
+          accessibilityState={{ selected: view === 'timetable' }}
+          onPress={() => {
+            setView('timetable');
+            setEditing(null);
+          }}
+          style={[st.segBtn, view === 'timetable' && { backgroundColor: c.bg, borderColor: c.line }]}
+        >
+          <Text style={{ color: view === 'timetable' ? c.ink : c.mute, fontWeight: view === 'timetable' ? '800' : '600', fontSize: 15 }}>시간표</Text>
+        </Pressable>
         {TABS.map((x) => {
-          const on = x.name === tab;
+          const on = x.name === view;
           const n = lists[x.name].filter((t) => !t.done).length;
           return (
             <Pressable
@@ -127,77 +142,83 @@ export default function PlanScreen() {
         })}
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-        <Text style={[st.hint, { color: c.mute }]}>{T.hint}</Text>
-        {open.length === 0 && done.length === 0 && <Text style={[st.empty, { color: c.mute }]}>{T.empty}</Text>}
-        {open.length === 0 && done.length > 0 && <Text style={[st.empty, { color: c.mute }]}>모두 끝냈어요.</Text>}
-        {open.map(row)}
+      {view === 'timetable' ? (
+        <PlanTimetable bottom={10 + (keyboard ? 0 : insets.bottom)} />
+      ) : (
+        <>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+            <Text style={[st.hint, { color: c.mute }]}>{T.hint}</Text>
+            {open.length === 0 && done.length === 0 && <Text style={[st.empty, { color: c.mute }]}>{T.empty}</Text>}
+            {open.length === 0 && done.length > 0 && <Text style={[st.empty, { color: c.mute }]}>모두 끝냈어요.</Text>}
+            {open.map(row)}
 
-        {done.length > 0 && (
-          <View style={[st.doneHead, { borderTopColor: c.line }]}>
-            <Pressable accessibilityRole="button" onPress={() => setShowDone(!showDone)} style={st.doneToggle}>
-              <Text style={{ color: c.ink, fontWeight: '700', fontSize: 15 }}>
-                {tab === 'goals' ? '이룬 목표' : '완료'} {done.length}개 {showDone ? '▴' : '▾'}
-              </Text>
-            </Pressable>
-            <View style={{ flex: 1 }} />
-            <Pressable accessibilityRole="button" onPress={async () => show(`완료한 ${done.length}개를 지웠어요.`, await clearDone(tab))} style={st.doneToggle}>
-              <Text style={{ color: c.ph, fontWeight: '700', fontSize: 14 }}>완료 지우기</Text>
-            </Pressable>
-          </View>
-        )}
-        {showDone && done.map(row)}
-      </ScrollView>
+            {done.length > 0 && (
+              <View style={[st.doneHead, { borderTopColor: c.line }]}>
+                <Pressable accessibilityRole="button" onPress={() => setShowDone(!showDone)} style={st.doneToggle}>
+                  <Text style={{ color: c.ink, fontWeight: '700', fontSize: 15 }}>
+                    {tab === 'goals' ? '이룬 목표' : '완료'} {done.length}개 {showDone ? '▴' : '▾'}
+                  </Text>
+                </Pressable>
+                <View style={{ flex: 1 }} />
+                <Pressable accessibilityRole="button" onPress={async () => show(`완료한 ${done.length}개를 지웠어요.`, await clearDone(tab))} style={st.doneToggle}>
+                  <Text style={{ color: c.ph, fontWeight: '700', fontSize: 14 }}>완료 지우기</Text>
+                </Pressable>
+              </View>
+            )}
+            {showDone && done.map(row)}
+          </ScrollView>
 
-      {/* No tab bar below: keep the input clear of the phone's navigation bar. */}
-      <View style={[st.dock, { borderTopColor: c.line, backgroundColor: c.bg, paddingBottom: 10 + (keyboard ? 0 : insets.bottom) }]}>
-        {toast && (
-          <View style={st.toast}>
-            <Text style={{ flex: 1, color: c.ink }}>{toast.msg}</Text>
-            {toast.undo && (
+          {/* No tab bar below: keep the input clear of the phone's navigation bar. */}
+          <View style={[st.dock, { borderTopColor: c.line, backgroundColor: c.bg, paddingBottom: 10 + (keyboard ? 0 : insets.bottom) }]}>
+            {toast && (
+              <View style={st.toast}>
+                <Text style={{ flex: 1, color: c.ink }}>{toast.msg}</Text>
+                {toast.undo && (
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={10}
+                    onPress={async () => {
+                      await saveList(toast.list, toast.undo!);
+                      show('되돌렸어요.');
+                    }}
+                  >
+                    <Text style={{ color: c.co, fontWeight: '700', textDecorationLine: 'underline' }}>되돌리기</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+            {withDue && (
               <Pressable
                 accessibilityRole="button"
-                hitSlop={10}
-                onPress={async () => {
-                  await saveList(toast.list, toast.undo!);
-                  show('되돌렸어요.');
+                accessibilityLabel={`새 항목 기한: ${newDue ? dueLabel(newDue, now).text : '없음'}. 눌러서 바꾸기`}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setDueFor({ id: null, due: newDue });
                 }}
+                style={({ pressed }) => [st.newDue, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
               >
-                <Text style={{ color: c.co, fontWeight: '700', textDecorationLine: 'underline' }}>되돌리기</Text>
+                <Text style={{ color: newDue ? c.co : c.mute, fontSize: 13, fontWeight: '700' }}>⏱ 기한: {newDue ? dueLabel(newDue, now).text : '없음'} ▾</Text>
               </Pressable>
             )}
+            <View style={st.form}>
+              <TextInput
+                value={q}
+                onChangeText={setQ}
+                onSubmitEditing={add}
+                submitBehavior="submit"
+                returnKeyType="done"
+                placeholder={T.placeholder}
+                placeholderTextColor={c.mute}
+                accessibilityLabel={`${T.label} 입력`}
+                style={[st.input, { borderColor: c.co, color: c.ink }]}
+              />
+              <Pressable accessibilityRole="button" onPress={add} style={({ pressed }) => [st.send, { backgroundColor: c.co, opacity: pressed ? 0.7 : 1 }]}>
+                <Text style={{ color: c.coInk, fontWeight: '700', fontSize: 16 }}>추가</Text>
+              </Pressable>
+            </View>
           </View>
-        )}
-        {withDue && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`새 항목 기한: ${newDue ? dueLabel(newDue, now).text : '없음'}. 눌러서 바꾸기`}
-            onPress={() => {
-              Keyboard.dismiss();
-              setDueFor({ id: null, due: newDue });
-            }}
-            style={({ pressed }) => [st.newDue, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Text style={{ color: newDue ? c.co : c.mute, fontSize: 13, fontWeight: '700' }}>⏱ 기한: {newDue ? dueLabel(newDue, now).text : '없음'} ▾</Text>
-          </Pressable>
-        )}
-        <View style={st.form}>
-          <TextInput
-            value={q}
-            onChangeText={setQ}
-            onSubmitEditing={add}
-            submitBehavior="submit"
-            returnKeyType="done"
-            placeholder={T.placeholder}
-            placeholderTextColor={c.mute}
-            accessibilityLabel={`${T.label} 입력`}
-            style={[st.input, { borderColor: c.co, color: c.ink }]}
-          />
-          <Pressable accessibilityRole="button" onPress={add} style={({ pressed }) => [st.send, { backgroundColor: c.co, opacity: pressed ? 0.7 : 1 }]}>
-            <Text style={{ color: c.coInk, fontWeight: '700', fontSize: 16 }}>추가</Text>
-          </Pressable>
-        </View>
-      </View>
+        </>
+      )}
 
       {dueFor && (
         <DueSheet

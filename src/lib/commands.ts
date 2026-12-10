@@ -19,8 +19,10 @@ function remove(d: Day, kind: Kind, ids: Set<string>) {
 }
 
 /** Runs one prompt-bar line against the day being viewed. */
-export async function run(text: string, viewing: string): Promise<Result> {
+export async function run(text: string, viewing: string, only?: 'plan'): Promise<Result> {
   let r = parse(text);
+  // 계획하기 writes plans only: no 실제, phone or notes, and no ticking plans off (that records 실제).
+  if (only && (r.kind !== 'plan' || r.op === 'note' || r.op === 'done' || r.op === 'miss')) return { ok: false, msg: '계획하기에서는 계획만 적을 수 있어요. 예: 3시 운동 · 운동 5시로 변경 · 3시 운동 삭제', date: viewing };
   const date = r.off ? addDays(viewing, r.off) : viewing;
   const before = structuredClone(await loadDay(date));
   const fail = (msg: string): Result => ({ ok: false, msg, date });
@@ -42,7 +44,7 @@ export async function run(text: string, viewing: string): Promise<Result> {
     if (r.s == null) {
       const ai = await parseWithClaude(text).catch(() => null);
       if (!ai) return fail('시간을 못 찾았어요. 예: 3시 운동 · 오후 2시-4시 공부 @도서관');
-      r = ai;
+      r = only ? { ...ai, kind: 'plan' } : ai;
     }
     if (!r.t) return fail('무엇을 하는지 같이 적어 주세요. 예: 3시 운동');
     const k = r.kind as Kind;

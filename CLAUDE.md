@@ -15,8 +15,11 @@
 ## Gestures
 - In the browser build, react-native-gesture-handler detectors set `touch-action: none` and block
   touch scrolling; wrap them with `src/components/Gesture.tsx`, which leaves them out on web.
-- Timeline: always 0:00–24:00 with no frame around it; it opens scrolled to now (today) or the morning.
-  Tap empty space to add, tap an item to edit, long-press and drag an item to move it.
+- Timeline: always 0:00–24:00 with no frame around it and no zoom; today it opens with the orange now-line
+  in the middle of the screen, other days near the morning. `addKinds` says which columns take a tap on
+  empty space; tap an item to edit, long-press and drag an item to move it.
+- Today (`src/app/index.tsx`): plans are made only in 계획하기, never added here; the 실제 column still takes
+  taps to record what was done. The top calendar starts as just the date (`calMode` 'day').
 - Item sheet: start › end picked with `DateTimeWheel` (year · month · day · 오전/오후 · hour · minute);
   a wheel sets `sheetDrag.held` so scrolling it does not close the BottomSheet. Colour comes from the
   `ColorPicker` popup (`Item.color`, drawn through `itemColors`).
@@ -27,6 +30,9 @@
   period reviews are stored under `fb:<week|month|year>:…` (store.ts `useReflection`).
 
 ## 계획하기 (`src/app/plan.tsx`)
+- First tab 시간표 (`src/components/PlanTimetable.tsx`): one day's plans only (`columns={['plan']}`), a date
+  ‹ › row, a prompt run with `run(text, date, 'plan')`, which refuses 실제, notes and 했어/못했어 checks.
+  ItemSheet gets `kinds={['plan']} planning` (no 실제 segment, no 체크).
 - Three lists in `src/lib/todos.ts`, stored under `todos`, `goals`, `donts`: to-dos and goals carry an
   optional deadline (`due`, YYYY-MM-DD) picked in a BottomSheet with `DateTimeWheel dateOnly`.
 

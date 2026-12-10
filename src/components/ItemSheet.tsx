@@ -18,6 +18,8 @@ export function ItemSheet({
   check,
   onClose,
   onDelete,
+  kinds = ['plan', 'act'],
+  planning = false,
 }: {
   date: string;
   target: { kind: Kind; item: Item; isNew?: boolean } | null;
@@ -25,6 +27,10 @@ export function ItemSheet({
   onClose: () => void;
   /** Deletes through the screen, which shows an undo. */
   onDelete: (kind: Kind, items: Item[]) => void;
+  /** What a new item can be: 계획하기 makes plans only, Today records 실제 only. */
+  kinds?: Kind[];
+  /** In 계획하기 there is nothing to check off yet, so the 완료 button is left out. */
+  planning?: boolean;
 }) {
   const c = useTheme();
   const [t, setT] = useState('');
@@ -52,7 +58,7 @@ export function ItemSheet({
   if (!target) return null;
   const { item, isNew } = target;
   // A new item can still be moved to another column before saving.
-  const kind = isNew ? kindSel : target.kind;
+  const kind = isNew ? (kinds.includes(kindSel) ? kindSel : kinds[0]) : target.kind;
   const start = fromAbs(date, s);
   const end = fromAbs(date, e);
   const bad = e <= s ? '끝 시간이 시작보다 늦어야 해요.' : e - s > 1440 ? '일정은 24시간까지 넣을 수 있어요.' : '';
@@ -101,7 +107,7 @@ export function ItemSheet({
   return (
     <BottomSheet onClose={onClose} style={{ gap: 4 }}>
       <Text style={[st.h, { color: c.ink }]}>{isNew ? `${kind === 'act' ? '한 일' : '일정'} 추가` : `${NAME[kind]} 고치기${item.auto ? ' · 자동 기록' : ''}`}</Text>
-      {isNew && (
+      {isNew && kinds.length > 1 && (
         <View style={[st.row, { marginBottom: 2 }]}>
           {(['plan', 'act'] as const).map((k) => (
             <Pressable
@@ -163,7 +169,7 @@ export function ItemSheet({
             }}
           />
         )}
-        {kind === 'plan' && !isNew && <Btn label={`체크: ${CHECK_LABEL[check ?? '']}`} bg={c.soft} fg={c.ink} onPress={cycleCheck} />}
+        {kind === 'plan' && !isNew && !planning && <Btn label={`체크: ${CHECK_LABEL[check ?? '']}`} bg={c.soft} fg={c.ink} onPress={cycleCheck} />}
         <View style={{ flex: 1 }} />
         <Btn label={isNew ? '추가' : '저장'} bg={c.co} fg={c.coInk} onPress={save} />
       </View>
