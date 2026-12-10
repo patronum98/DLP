@@ -128,6 +128,19 @@ test('todos: open items newest first, finished ones after, most recently finishe
   );
 });
 
+test('todos: nearest deadline first, then no deadline; deadline labels', async () => {
+  const { sortTodos, dueLabel } = await import('../src/lib/todos');
+  const t = (id: string, createdAt: number, due?: string) => ({ id, text: id, createdAt, done: false, due });
+  assert.deepEqual(
+    sortTodos([t('none', 9), t('late', 1, '2026-12-01'), t('soon', 2, '2026-12-10'), t('later', 3, '2026-12-20')]).open.map((x) => x.id),
+    ['late', 'soon', 'later', 'none'],
+  );
+  assert.deepEqual(dueLabel('2026-12-10', '2026-12-10'), { text: '오늘까지', tone: 'soon' });
+  assert.equal(dueLabel('2026-12-11', '2026-12-10').text, '내일까지');
+  assert.equal(dueLabel('2026-12-13', '2026-12-10').text, 'D-3 · 12/13(일)까지');
+  assert.equal(dueLabel('2026-12-08', '2026-12-10').tone, 'late');
+});
+
 test('period ranges and feedback totals', async () => {
   const { periodRange, shiftPeriod, aggregate, periodBrief, emptyReflection } = await import('../src/lib/period');
   const w = periodRange('week', '2026-12-08');

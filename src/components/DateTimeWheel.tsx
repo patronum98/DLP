@@ -30,7 +30,7 @@ export function fromAbs(base: string, n: number) {
  * Year · month · day · 오전/오후 · hour · minute wheels, like a phone calendar's picker.
  * Built from plain ScrollViews so it works the same on Android, iPhone and the web preview.
  */
-export function DateTimeWheel({ date, min, onChange }: { date: string; min: number; onChange: (date: string, min: number) => void }) {
+export function DateTimeWheel({ date, min, onChange, dateOnly = false }: { date: string; min: number; onChange: (date: string, min: number) => void; dateOnly?: boolean }) {
   const c = useTheme();
   const d = fromYmd(date);
   const y = d.getFullYear();
@@ -60,18 +60,28 @@ export function DateTimeWheel({ date, min, onChange }: { date: string; min: numb
         onChange={(v) => setDate(y, m, v)}
         a11y="일"
       />
-      <Wheel
-        flex={0.95}
-        value={h < 12 ? 0 : 1}
-        items={[
-          { v: 0, label: '오전' },
-          { v: 1, label: '오후' },
-        ]}
-        onChange={(v) => setTime((h % 12) + 12 * v, mi)}
-        a11y="오전 오후"
-      />
-      <Wheel flex={0.7} value={h % 12 || 12} items={Array.from({ length: 12 }, (_, i) => ({ v: i + 1, label: `${i + 1}` }))} onChange={(v) => setTime((v % 12) + (h < 12 ? 0 : 12), mi)} a11y="시" />
-      <Wheel flex={0.7} value={mi} items={minutes.map((v) => ({ v, label: pad(v) }))} onChange={(v) => setTime(h, v)} a11y="분" />
+      {!dateOnly && (
+        <>
+          <Wheel
+            flex={0.95}
+            value={h < 12 ? 0 : 1}
+            items={[
+              { v: 0, label: '오전' },
+              { v: 1, label: '오후' },
+            ]}
+            onChange={(v) => setTime((h % 12) + 12 * v, mi)}
+            a11y="오전 오후"
+          />
+          <Wheel
+            flex={0.7}
+            value={h % 12 || 12}
+            items={Array.from({ length: 12 }, (_, i) => ({ v: i + 1, label: `${i + 1}` }))}
+            onChange={(v) => setTime((v % 12) + (h < 12 ? 0 : 12), mi)}
+            a11y="시"
+          />
+          <Wheel flex={0.7} value={mi} items={minutes.map((v) => ({ v, label: pad(v) }))} onChange={(v) => setTime(h, v)} a11y="분" />
+        </>
+      )}
     </View>
   );
 }

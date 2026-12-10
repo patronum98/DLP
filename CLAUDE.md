@@ -26,6 +26,10 @@
 - 피드백 (`src/app/review.tsx`): 하루 · 주간 · 월간 · 연간. Period totals are pure functions in `src/lib/period.ts` (tested);
   period reviews are stored under `fb:<week|month|year>:…` (store.ts `useReflection`).
 
+## 계획하기 (`src/app/plan.tsx`)
+- Three lists in `src/lib/todos.ts`, stored under `todos`, `goals`, `donts`: to-dos and goals carry an
+  optional deadline (`due`, YYYY-MM-DD) picked in a BottomSheet with `DateTimeWheel dateOnly`.
+
 ## Build and release
 - Build an APK only when the user asks ("빌드해줘").
 - Web preview / claude.ai artifact: `npm i --no-save react-native-web react-dom && node scripts/build-artifact.mjs`.
