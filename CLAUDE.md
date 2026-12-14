@@ -27,7 +27,8 @@
   a wheel sets `sheetDrag.held` so scrolling it does not close the BottomSheet. Colour comes from the
   `ColorPicker` popup (`Item.color`, drawn through `itemColors`).
 - Today's top calendar (`WeekStrip`): pull down for more (day → week → month → full-screen month with
-  plan titles), push up for less, swipe sideways to move. The phone column is not on the Today screen;
+  plan titles), push up for less, swipe sideways to move (a day, a week, or a month in month/full view). Sideways is
+  claimed in the capture phase so day cells and SwipeNav never take it; `CalendarSheet` (date popup) swipes months the same way. The phone column is not on the Today screen;
   app usage is on the 피드백 screen (하루).
 - 피드백 (`src/app/review.tsx`): 하루 · 주간 · 월간 · 연간. Period totals are pure functions in `src/lib/period.ts` (tested);
   period reviews are stored under `fb:<week|month|year>:…` (store.ts `useReflection`).

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Modal, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useScheduledDays } from '../lib/store';
 import { fromYmd, pad, today, WEEKDAY } from '../lib/time';
@@ -27,63 +27,78 @@ export function CalendarSheet({ visible, selected, onPick, onClose }: { visible:
   };
   const t = today();
 
+  // Swipe sideways on the card to change the month (left → next, right → previous).
+  const live = useRef(shift);
+  live.current = shift;
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: (_, g) => {
+        if (Math.abs(g.dx) > 40 && Math.abs(g.dx) > Math.abs(g.dy)) live.current(g.dx < 0 ? 1 : -1);
+      },
+    }),
+  ).current;
+
   return (
     <Modal transparent statusBarTranslucent navigationBarTranslucent animationType="fade" visible={visible} onRequestClose={onClose}>
       <Pressable style={st.scrim} onPress={onClose} accessibilityLabel="닫기">
         {/* Inner Pressable swallows taps so touching the card does not close it. */}
         <Pressable style={[st.card, { backgroundColor: c.bg }]} onPress={() => {}}>
-          <View style={st.head}>
-            <NavBtn label="‹" onPress={() => shift(-1)} color={c.ink} border={c.line} />
-            <Text style={[st.title, { color: c.ink }]}>
-              {y}년 {m}월
-            </Text>
-            <NavBtn label="›" onPress={() => shift(1)} color={c.ink} border={c.line} />
-          </View>
-          <View style={st.row}>
-            {[...WEEKDAY].map((w, i) => (
-              <Text key={w} style={[st.wd, { color: i === 0 ? c.ph : c.mute }]}>
-                {w}
+          <View {...pan.panHandlers}>
+            <View style={st.head}>
+              <NavBtn label="‹" onPress={() => shift(-1)} color={c.ink} border={c.line} />
+              <Text style={[st.title, { color: c.ink }]}>
+                {y}년 {m}월
               </Text>
-            ))}
-          </View>
-          {Array.from({ length: cells.length / 7 }, (_, r) => (
-            <View key={r} style={st.row}>
-              {cells.slice(r * 7, r * 7 + 7).map((d, i) => {
-                if (!d) return <View key={`e${i}`} style={st.cell} />;
-                const isSel = d === selected;
-                const isToday = d === t;
-                return (
-                  <Pressable
-                    key={d}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${fromYmd(d).getMonth() + 1}월 ${fromYmd(d).getDate()}일${recorded.has(d) ? ', 일정 있음' : ''}`}
-                    onPress={() => {
-                      onPick(d);
-                      onClose();
-                    }}
-                    style={st.cell}
-                  >
-                    <View style={[st.day, isSel && { backgroundColor: c.co }, !isSel && isToday && { borderWidth: 1.5, borderColor: c.co }]}>
-                      <Text style={{ color: isSel ? c.coInk : i === 0 ? c.ph : c.ink, fontWeight: isSel || isToday ? '800' : '500', fontSize: 15 }}>{Number(d.slice(8))}</Text>
-                    </View>
-                    <View style={[st.dot, { backgroundColor: recorded.has(d) ? c.co : 'transparent' }]} />
-                  </Pressable>
-                );
-              })}
+              <NavBtn label="›" onPress={() => shift(1)} color={c.ink} border={c.line} />
             </View>
-          ))}
-          <View style={st.foot}>
-            <Text style={{ color: c.mute, fontSize: 13 }}>점: 일정이 있는 날</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                onPick(t);
-                onClose();
-              }}
-              style={[st.todayBtn, { backgroundColor: c.co }]}
-            >
-              <Text style={{ color: c.coInk, fontWeight: '700' }}>오늘로</Text>
-            </Pressable>
+            <View style={st.row}>
+              {[...WEEKDAY].map((w, i) => (
+                <Text key={w} style={[st.wd, { color: i === 0 ? c.ph : c.mute }]}>
+                  {w}
+                </Text>
+              ))}
+            </View>
+            {Array.from({ length: cells.length / 7 }, (_, r) => (
+              <View key={r} style={st.row}>
+                {cells.slice(r * 7, r * 7 + 7).map((d, i) => {
+                  if (!d) return <View key={`e${i}`} style={st.cell} />;
+                  const isSel = d === selected;
+                  const isToday = d === t;
+                  return (
+                    <Pressable
+                      key={d}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${fromYmd(d).getMonth() + 1}월 ${fromYmd(d).getDate()}일${recorded.has(d) ? ', 일정 있음' : ''}`}
+                      onPress={() => {
+                        onPick(d);
+                        onClose();
+                      }}
+                      style={st.cell}
+                    >
+                      <View style={[st.day, isSel && { backgroundColor: c.co }, !isSel && isToday && { borderWidth: 1.5, borderColor: c.co }]}>
+                        <Text style={{ color: isSel ? c.coInk : i === 0 ? c.ph : c.ink, fontWeight: isSel || isToday ? '800' : '500', fontSize: 15 }}>{Number(d.slice(8))}</Text>
+                      </View>
+                      <View style={[st.dot, { backgroundColor: recorded.has(d) ? c.co : 'transparent' }]} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
+            <View style={st.foot}>
+              <Text style={{ color: c.mute, fontSize: 13 }}>점: 일정이 있는 날</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  onPick(t);
+                  onClose();
+                }}
+                style={[st.todayBtn, { backgroundColor: c.co }]}
+              >
+                <Text style={{ color: c.coInk, fontWeight: '700' }}>오늘로</Text>
+              </Pressable>
+            </View>
           </View>
         </Pressable>
       </Pressable>

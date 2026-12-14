@@ -45,11 +45,14 @@ export function WeekStrip({ selected, onPick, mode, onModeChange }: { selected: 
   };
 
   // One gesture for the whole strip: sideways moves time, down shows more calendar, up less.
+  // Sideways is taken in the capture phase so the day cells and the screen swipe (SwipeNav) never get it.
   const live = useRef({ step, deeper });
   live.current = { step, deeper };
   const pan = useRef(
     PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy),
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 18 || Math.abs(g.dy) > 14,
+      onPanResponderTerminationRequest: () => false,
       onPanResponderRelease: (_, g) => {
         if (Math.abs(g.dx) > Math.abs(g.dy)) {
           if (g.dx < -40) live.current.step(1);
