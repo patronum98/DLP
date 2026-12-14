@@ -41,6 +41,16 @@
 - Three lists in `src/lib/todos.ts`, stored under `todos`, `goals`, `donts`: to-dos and goals carry an
   optional deadline (`due`, YYYY-MM-DD) picked in a BottomSheet with `DateTimeWheel dateOnly`.
 
+## 알림 (alerts and reminders)
+- When to ring is pure and tested in `src/lib/alerts.ts`: `planAlerts` (each plan `planLead` minutes before, or its own
+  `Item.alarm`; -1 is none), `todoAlerts` (`Todo.remind`, "YYYY-MM-DDTHH:MM" local), daily nudges `DAILY`.
+- `src/lib/notify.ts` (expo-notifications) cancels and rebuilds every scheduled alert on any day save, to-do change,
+  setting change and app foreground (`useAlerts()` in `_layout.tsx`); next 7 days of plans, at most 60 waiting
+  (iPhone keeps 64). Tapping an alert opens its screen (`data.url`). Nothing rings in the web preview (`canNotify`).
+- Settings › 알림: default lead, daily reminders with times (`DateTimeWheel timeOnly`), a 5-second test alert.
+  계획하기 › 할 일: "⏰ 알림" per to-do (`RemindSheet`). Plan sheet: 알림 chips.
+- After adding a native module: `CI=1 npx expo prebuild -p android --no-install` (android/ is not in git).
+
 ## Build and release
 - Build an APK only when the user asks ("빌드해줘").
 - Web preview / claude.ai artifact: `npm i --no-save react-native-web react-dom@<react's exact version> && node scripts/build-artifact.mjs`

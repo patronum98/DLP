@@ -53,6 +53,11 @@ export async function saveDay(date: string, d: Day) {
 /* ---------- days with a schedule (the dots on the calendars) ---------- */
 
 const anyChange = new Set<() => void>();
+/** Called after any day is saved. */
+export function onAnyDayChange(fn: () => void) {
+  anyChange.add(fn);
+  return () => void anyChange.delete(fn);
+}
 
 /**
  * Dates that have at least one plan item. Only schedules count: opening a day, or the automatic

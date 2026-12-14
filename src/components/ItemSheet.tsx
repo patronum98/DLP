@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { LEADS, leadLabel } from '../lib/alerts';
 import { addItem, deleteItems, editItem } from '../lib/commands';
+import { useNotify } from '../lib/notify';
 import { updateDay } from '../lib/store';
 import { NAME, type Check, type Item, type Kind } from '../lib/types';
 import { BottomSheet } from './BottomSheet';
@@ -42,6 +44,9 @@ export function ItemSheet({
   const [kindSel, setKindSel] = useState<Kind>('plan');
   const [color, setColor] = useState<string | undefined>(undefined);
   const [palette, setPalette] = useState(false);
+  // Plans: minutes before to be alerted; undefined follows the setting, -1 is none.
+  const [alarm, setAlarm] = useState<number | undefined>(undefined);
+  const notify = useNotify();
 
   useEffect(() => {
     if (!target) return;
@@ -53,6 +58,7 @@ export function ItemSheet({
     setErr('');
     setKindSel(target.kind);
     setColor(x.color);
+    setAlarm(x.alarm);
   }, [target]);
 
   if (!target) return null;
@@ -82,7 +88,15 @@ export function ItemSheet({
   const save = async () => {
     if (isNew && !t.trim()) return setErr('내용을 적어 주세요. 예: 운동');
     if (bad) return setErr(bad);
-    const fields = { t: t.trim() || item.t, s, e, color: kind === 'phone' ? undefined : color, place: kind === 'phone' ? '' : item.place, tr: kind === 'phone' ? '' : item.tr };
+    const fields = {
+      t: t.trim() || item.t,
+      s,
+      e,
+      color: kind === 'phone' ? undefined : color,
+      place: kind === 'phone' ? '' : item.place,
+      tr: kind === 'phone' ? '' : item.tr,
+      alarm: kind === 'plan' ? alarm : undefined,
+    };
     // An item stays on the day it was made for, including one that runs past midnight;
     // starting on another day moves it to that day.
     const stay = s >= 0 && (s < 1440 || (!isNew && item.s >= 1440 && s < 2880));
@@ -156,6 +170,30 @@ export function ItemSheet({
       </View>
       {wheel === 'start' && <DateTimeWheel date={start.date} min={start.min} onChange={pickStart} />}
       {wheel === 'end' && <DateTimeWheel date={end.date} min={end.min} onChange={pickEnd} />}
+      {kind === 'plan' && (
+        <>
+          <Text style={[st.label, { color: c.ink }]}>알림</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
+            {[{ v: undefined, label: `기본 (${notify.planLead == null ? '끔' : leadLabel(notify.planLead)})` }, { v: -1, label: '없음' }, ...LEADS.map((m) => ({ v: m, label: leadLabel(m) }))].map(
+              (o) => {
+                const on = o.v === alarm;
+                return (
+                  <Pressable
+                    key={o.label}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`알림 ${o.label}`}
+                    onPress={() => setAlarm(o.v)}
+                    style={[st.chip, { borderColor: on ? c.co : c.line, backgroundColor: on ? c.coTint : 'transparent' }]}
+                  >
+                    <Text style={{ color: on ? c.co : c.ink, fontWeight: on ? '800' : '600', fontSize: 14 }}>{o.label}</Text>
+                  </Pressable>
+                );
+              },
+            )}
+          </ScrollView>
+        </>
+      )}
       {!!err && <Text style={{ color: c.ph, marginTop: 8 }}>{err}</Text>}
       <View style={st.acts}>
         {!isNew && (
@@ -215,5 +253,6 @@ const st = StyleSheet.create({
   arrow: { fontSize: 30, paddingHorizontal: 8 },
   seg: { flex: 1, minHeight: 40, borderWidth: 1.5, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   acts: { flexDirection: 'row', gap: 8, marginTop: 16, alignItems: 'center' },
+  chip: { borderWidth: 1.5, borderRadius: 16, paddingHorizontal: 12, minHeight: 34, justifyContent: 'center' },
   btn: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

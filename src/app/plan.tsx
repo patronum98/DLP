@@ -8,7 +8,9 @@ import { BottomSheet } from '../components/BottomSheet';
 import { DateTimeWheel } from '../components/DateTimeWheel';
 import { PlanTimetable } from '../components/PlanTimetable';
 import { useTheme, type Theme } from '../components/theme';
-import { today } from '../lib/time';
+import { fromRemind, remindLabel, toRemind } from '../lib/alerts';
+import { askPermission } from '../lib/notify';
+import { addDays, today } from '../lib/time';
 import { addTodo, clearDone, deleteTodo, dueLabel, duePresets, editTodo, saveList, sortTodos, toggleTodo, useList, type ListName, type Todo } from '../lib/todos';
 
 const TABS: { name: ListName; label: string; hint: string; placeholder: string; empty: string }[] = [
@@ -59,6 +61,7 @@ export default function PlanScreen() {
   const [newDue, setNewDue] = useState<string | undefined>(now);
   useEffect(() => setNewDue(tab === 'todos' ? today() : undefined), [tab]);
   const [dueFor, setDueFor] = useState<{ id: string | null; due?: string } | null>(null);
+  const [remindFor, setRemindFor] = useState<Todo | null>(null);
   const [showDone, setShowDone] = useState(true);
   const [editing, setEditing] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; list: ListName; undo?: Todo[] } | null>(null);
@@ -95,6 +98,10 @@ export default function PlanScreen() {
       editing={editing === t.id}
       onToggle={() => toggleTodo(tab, t.id)}
       onEdit={() => setEditing(t.id)}
+      onRemind={() => {
+        Keyboard.dismiss();
+        setRemindFor(t);
+      }}
       onDue={() => {
         Keyboard.dismiss();
         setDueFor({ id: t.id, due: t.due });
@@ -238,7 +245,94 @@ export default function PlanScreen() {
           }}
         />
       )}
+      {remindFor && (
+        <RemindSheet
+          todo={remindFor}
+          onClose={() => setRemindFor(null)}
+          onPick={async (remind) => {
+            const id = remindFor.id;
+            setRemindFor(null);
+            await editTodo('todos', id, { remind });
+            if (remind) askPermission().catch(() => {});
+          }}
+        />
+      )}
     </KeyboardAvoidingView>
+  );
+}
+
+/** When to be reminded of a to-do: a quick choice, or any day and time on the wheel; or none. */
+function RemindSheet({ todo, onPick, onClose }: { todo: Todo; onPick: (remind: string | undefined) => void; onClose: () => void }) {
+  const c = useTheme();
+  const now = today();
+  const d = new Date();
+  const nowMin = d.getHours() * 60 + d.getMinutes();
+  // The next full hour, unless the to-do already has a time.
+  const first = todo.remind ? fromRemind(todo.remind) : nowMin < 23 * 60 ? { date: now, min: (Math.floor(nowMin / 60) + 1) * 60 } : { date: addDays(now, 1), min: 9 * 60 };
+  const [at, setAt] = useState(first);
+  const [err, setErr] = useState('');
+  const inHour = Math.ceil((nowMin + 60) / 5) * 5;
+  const presets = [
+    inHour < 1440 ? { label: '1시간 뒤', date: now, min: inHour } : null,
+    nowMin < 21 * 60 ? { label: '오늘 저녁 9시', date: now, min: 21 * 60 } : null,
+    { label: '내일 아침 9시', date: addDays(now, 1), min: 9 * 60 },
+    todo.due && todo.due > addDays(now, 1) ? { label: '기한 날 아침 9시', date: todo.due, min: 9 * 60 } : null,
+  ].filter((p) => !!p);
+  const value = toRemind(at.date, at.min);
+  return (
+    <BottomSheet onClose={onClose}>
+      <Text style={[st.sheetH, { color: c.ink }]}>언제 알려 줄까요?</Text>
+      <Text numberOfLines={1} style={{ color: c.mute, fontSize: 14, marginTop: -4, marginBottom: 10 }}>
+        {todo.text}
+      </Text>
+      <View style={st.presets}>
+        {presets.map((p) => {
+          const on = toRemind(p.date, p.min) === value;
+          return (
+            <Pressable
+              key={p.label}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              onPress={() => {
+                setAt({ date: p.date, min: p.min });
+                setErr('');
+              }}
+              style={[st.preset, { borderColor: on ? c.co : c.line, backgroundColor: on ? c.coTint : 'transparent' }]}
+            >
+              <Text style={{ color: on ? c.co : c.ink, fontWeight: '700', fontSize: 14 }}>{p.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={{ color: c.co, fontSize: 16, fontWeight: '800', marginTop: 12 }}>⏰ {remindLabel(value, now)}</Text>
+      <DateTimeWheel
+        date={at.date}
+        min={at.min}
+        onChange={(date, min) => {
+          setAt({ date, min });
+          setErr('');
+        }}
+      />
+      {!!err && <Text style={{ color: c.ph, marginTop: 6 }}>{err}</Text>}
+      <View style={st.sheetActs}>
+        <Pressable accessibilityRole="button" onPress={() => onPick(undefined)} style={({ pressed }) => [st.btn, { backgroundColor: c.soft, opacity: pressed ? 0.7 : 1 }]}>
+          <Text style={{ color: c.ink, fontWeight: '700', fontSize: 15 }}>알림 없음</Text>
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            const when = new Date(`${at.date}T00:00`);
+            when.setMinutes(at.min);
+            if (when.getTime() <= Date.now()) return setErr('이미 지난 시간이에요. 앞으로의 시간을 골라 주세요.');
+            onPick(value);
+          }}
+          style={({ pressed }) => [st.btn, { backgroundColor: c.co, opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Text style={{ color: c.coInk, fontWeight: '700', fontSize: 15 }}>확인</Text>
+        </Pressable>
+      </View>
+    </BottomSheet>
   );
 }
 
@@ -290,6 +384,7 @@ function TodoRow({
   onToggle,
   onEdit,
   onDue,
+  onRemind,
   onSave,
   onDelete,
 }: {
@@ -301,6 +396,7 @@ function TodoRow({
   onToggle: () => void;
   onEdit: () => void;
   onDue: () => void;
+  onRemind: () => void;
   onSave: (text: string) => void;
   onDelete: () => void;
 }) {
@@ -340,9 +436,18 @@ function TodoRow({
           </Pressable>
         )}
         {kind !== 'donts' && (
-          <Pressable accessibilityRole="button" accessibilityLabel={`기한: ${due ? due.text : '없음'}. 눌러서 바꾸기`} onPress={onDue} hitSlop={6} style={st.dueChip}>
-            <Text style={{ color: dueColor, fontSize: 13, fontWeight: due ? '700' : '500' }}>{due ? `⏱ ${due.text}` : '+ 기한 정하기'}</Text>
-          </Pressable>
+          <View style={st.chipRow}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`기한: ${due ? due.text : '없음'}. 눌러서 바꾸기`} onPress={onDue} hitSlop={6} style={st.dueChip}>
+              <Text style={{ color: dueColor, fontSize: 13, fontWeight: due ? '700' : '500' }}>{due ? `⏱ ${due.text}` : '+ 기한 정하기'}</Text>
+            </Pressable>
+            {kind === 'todos' && !t.done && (
+              <Pressable accessibilityRole="button" accessibilityLabel={`리마인드: ${t.remind ? remindLabel(t.remind, now) : '없음'}. 눌러서 바꾸기`} onPress={onRemind} hitSlop={6} style={st.dueChip}>
+                <Text style={{ color: t.remind && t.remind > `${now}T${pad2(new Date())}` ? c.co : c.mute, fontSize: 13, fontWeight: t.remind ? '700' : '500' }}>
+                  {t.remind ? `⏰ ${remindLabel(t.remind, now)}` : '⏰ 알림'}
+                </Text>
+              </Pressable>
+            )}
+          </View>
         )}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={`${t.text} 지우기`} onPress={onDelete} hitSlop={4} style={st.del}>
@@ -366,6 +471,7 @@ const st = StyleSheet.create({
   text: { fontSize: 16, lineHeight: 22, paddingVertical: 4 },
   editing: { borderBottomWidth: 2, paddingHorizontal: 2 },
   dueChip: { alignSelf: 'flex-start', paddingBottom: 4 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 },
   del: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   doneHead: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, marginTop: 16 },
   doneToggle: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
@@ -381,3 +487,6 @@ const st = StyleSheet.create({
   sheetActs: { flexDirection: 'row', marginTop: 14, alignItems: 'center' },
   btn: { minHeight: 44, paddingHorizontal: 18, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });
+
+/** "HH:MM" now, to tell a reminder still ahead (blue) from one gone by (grey). */
+const pad2 = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;

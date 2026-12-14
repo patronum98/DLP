@@ -12,6 +12,8 @@ export type Item = {
   move?: boolean;
   /** Colour picked in the item sheet (#RRGGBB); none means the app's own blue. */
   color?: string;
+  /** Plans only: minutes before the start to be alerted; -1 is none; absent follows the setting. */
+  alarm?: number;
 };
 
 export type Kind = 'plan' | 'act' | 'phone';

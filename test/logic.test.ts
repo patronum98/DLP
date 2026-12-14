@@ -195,3 +195,35 @@ test('past plans: all of an earlier day, the ended ones today, none of a later d
   );
   assert.deepEqual(pastPlans(plans, '2026-12-11', '2026-12-10', 720), []);
 });
+
+test('alerts: plans ahead get one before they start, to-do reminders at their time, soonest first', async () => {
+  const { planAlerts, todoAlerts, soonest, remindLabel, toRemind, leadLabel } = await import('../src/lib/alerts');
+  const it = (id: string, s: number, alarm?: number) => ({ id, s, e: s + 60, t: id, place: '', tr: '', ...(alarm === undefined ? {} : { alarm }) });
+  const day = { ...emptyDay(), plan: [it('early', 480), it('gym', 900), it('quiet', 960, -1), it('call', 1020, 0)] };
+  const now = new Date(2026, 11, 14, 10, 0).getTime();
+  const a = planAlerts([{ date: '2026-12-14', day }], 10, now);
+  assert.deepEqual(
+    a.map((x) => [x.title, new Date(x.at).getHours() * 60 + new Date(x.at).getMinutes(), x.body]),
+    [
+      ['gym', 890, '10분 뒤 시작 · 15:00–16:00'],
+      ['call', 1020, '지금 시작해요 · 17:00–18:00'],
+    ],
+  );
+  assert.equal(planAlerts([{ date: '2026-12-14', day }], null, now).length, 1, 'off by setting, the plan with its own time still rings');
+  const todos = [
+    { id: '1', text: '보고서', done: false, createdAt: 1, remind: toRemind('2026-12-15', 540) },
+    { id: '2', text: '끝난 일', done: true, createdAt: 1, remind: toRemind('2026-12-15', 540) },
+    { id: '3', text: '지난 알림', done: false, createdAt: 1, remind: toRemind('2026-12-14', 480) },
+  ];
+  assert.deepEqual(
+    todoAlerts(todos, now).map((x) => x.body),
+    ['보고서'],
+  );
+  assert.deepEqual(
+    soonest([...todoAlerts(todos, now), ...a], 2).map((x) => x.title),
+    ['gym', 'call'],
+  );
+  assert.equal(remindLabel(toRemind('2026-12-15', 540), '2026-12-14'), '내일 오전 9:00');
+  assert.equal(remindLabel(toRemind('2026-12-18', 1290), '2026-12-14'), '12/18(금) 오후 9:30');
+  assert.deepEqual([0, 10, 60, 1440].map(leadLabel), ['정시', '10분 전', '1시간 전', '1일 전']);
+});

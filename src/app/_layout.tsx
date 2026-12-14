@@ -6,9 +6,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { SwipeNav } from '../components/SwipeNav';
 import { useTheme } from '../components/theme';
+import { useAlerts } from '../lib/notify';
 
 export default function Layout() {
   const c = useTheme();
+  // Plan alerts and reminders: kept in step with plans, to-dos and settings.
+  useAlerts();
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       {/* Swipe sideways: 오늘 ↔ 계획하기 ↔ 피드백 ↔ 설정. */}

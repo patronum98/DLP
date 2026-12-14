@@ -30,7 +30,20 @@ export function fromAbs(base: string, n: number) {
  * Year · month · day · 오전/오후 · hour · minute wheels, like a phone calendar's picker.
  * Built from plain ScrollViews so it works the same on Android, iPhone and the web preview.
  */
-export function DateTimeWheel({ date, min, onChange, dateOnly = false }: { date: string; min: number; onChange: (date: string, min: number) => void; dateOnly?: boolean }) {
+export function DateTimeWheel({
+  date,
+  min,
+  onChange,
+  dateOnly = false,
+  timeOnly = false,
+}: {
+  date: string;
+  min: number;
+  onChange: (date: string, min: number) => void;
+  dateOnly?: boolean;
+  /** Just 오전/오후 · hour · minute (a daily reminder's time). */
+  timeOnly?: boolean;
+}) {
   const c = useTheme();
   const d = fromYmd(date);
   const y = d.getFullYear();
@@ -51,15 +64,19 @@ export function DateTimeWheel({ date, min, onChange, dateOnly = false }: { date:
   return (
     <View style={st.box}>
       <View pointerEvents="none" style={[st.band, { backgroundColor: c.soft }]} />
-      <Wheel flex={1.15} value={y} items={years.map((v) => ({ v, label: `${v}` }))} onChange={(v) => setDate(v, m, day)} a11y="연도" />
-      <Wheel flex={0.9} value={m} items={Array.from({ length: 12 }, (_, i) => ({ v: i + 1, label: `${i + 1}월` }))} onChange={(v) => setDate(y, v, day)} a11y="월" />
-      <Wheel
-        flex={1.3}
-        value={day}
-        items={Array.from({ length: dim(y, m) }, (_, i) => ({ v: i + 1, label: `${i + 1}일 ${WEEKDAY[new Date(y, m - 1, i + 1).getDay()]}` }))}
-        onChange={(v) => setDate(y, m, v)}
-        a11y="일"
-      />
+      {!timeOnly && (
+        <>
+          <Wheel flex={1.15} value={y} items={years.map((v) => ({ v, label: `${v}` }))} onChange={(v) => setDate(v, m, day)} a11y="연도" />
+          <Wheel flex={0.9} value={m} items={Array.from({ length: 12 }, (_, i) => ({ v: i + 1, label: `${i + 1}월` }))} onChange={(v) => setDate(y, v, day)} a11y="월" />
+          <Wheel
+            flex={1.3}
+            value={day}
+            items={Array.from({ length: dim(y, m) }, (_, i) => ({ v: i + 1, label: `${i + 1}일 ${WEEKDAY[new Date(y, m - 1, i + 1).getDay()]}` }))}
+            onChange={(v) => setDate(y, m, v)}
+            a11y="일"
+          />
+        </>
+      )}
       {!dateOnly && (
         <>
           <Wheel

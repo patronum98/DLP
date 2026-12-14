@@ -45,6 +45,12 @@
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2a44e8"
+        }
       ]
     ],
     "scheme": "haru",

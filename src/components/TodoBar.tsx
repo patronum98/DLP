@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { remindLabel } from '../lib/alerts';
 import { today } from '../lib/time';
 import { addTodo, dueLabel, sortTodos, toggleTodo, useList, type Todo } from '../lib/todos';
 import { BottomSheet } from './BottomSheet';
@@ -98,7 +99,13 @@ function TodoSheet({ open, onClose }: { open: Todo[]; onClose: () => void }) {
               <View style={[st.circle, { borderColor: c.mute }]} />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: c.ink, fontSize: 16 }}>{t.text}</Text>
-                {due && <Text style={{ color: due.tone === 'late' ? c.ph : due.tone === 'soon' ? c.co : c.mute, fontSize: 12, fontWeight: '700', marginTop: 2 }}>⏱ {due.text}</Text>}
+                {(due || t.remind) && (
+                  <Text style={{ fontSize: 12, fontWeight: '700', marginTop: 2 }}>
+                    {due && <Text style={{ color: due.tone === 'late' ? c.ph : due.tone === 'soon' ? c.co : c.mute }}>⏱ {due.text}</Text>}
+                    {due && t.remind ? '   ' : ''}
+                    {t.remind && <Text style={{ color: c.mute }}>⏰ {remindLabel(t.remind, now)}</Text>}
+                  </Text>
+                )}
               </View>
             </Pressable>
           );

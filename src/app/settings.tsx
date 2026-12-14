@@ -5,11 +5,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import UsageStats from '../../modules/usage-stats';
 import { MenuButton } from '../components/AppMenu';
+import { BottomSheet } from '../components/BottomSheet';
+import { DateTimeWheel } from '../components/DateTimeWheel';
 import { useTheme } from '../components/theme';
 import { getApiKey, setApiKey } from '../lib/ai';
 import { currentPosition, isTracking, startTracking, stopTracking } from '../lib/location';
 import { loadSettings, saveSettings, type SavedPlace } from '../lib/store';
-import { uid } from '../lib/time';
+import { ampm, DAILY, LEADS, leadLabel } from '../lib/alerts';
+import { askPermission, canNotify, permission, saveNotify, testAlert, useNotify } from '../lib/notify';
+import { today, uid } from '../lib/time';
 
 export default function SettingsScreen() {
   const c = useTheme();
@@ -21,12 +25,16 @@ export default function SettingsScreen() {
   const [places, setPlaces] = useState<SavedPlace[]>([]);
   const [placeName, setPlaceName] = useState('');
   const [msg, setMsg] = useState('');
+  const notify = useNotify();
+  const [perm, setPerm] = useState<'granted' | 'denied' | 'ask'>('ask');
+  const [timeFor, setTimeFor] = useState<(typeof DAILY)[number]['key'] | null>(null);
 
   const refresh = useCallback(() => {
     isTracking().then(setTracking);
     setUsage(UsageStats ? UsageStats.hasPermission() : null);
     getApiKey().then((k) => setHasKey(!!k));
     loadSettings().then((s) => setPlaces(s.places));
+    permission().then(setPerm, () => {});
   }, []);
   // Coming back from system settings re-checks what was granted.
   useFocusEffect(refresh);
@@ -75,6 +83,84 @@ export default function SettingsScreen() {
         <MenuButton />
       </View>
       {!!msg && <Text style={{ color: c.ph, fontWeight: '700' }}>{msg}</Text>}
+
+      <View style={[st.card, { borderColor: c.line }]}>
+        <Text style={[st.h2, t]}>알림</Text>
+        {!canNotify ? (
+          <Text style={[st.p, { color: c.ph }]}>미리보기(웹)에서는 알림이 울리지 않아요. 휴대폰 앱에서 확인해 주세요.</Text>
+        ) : perm !== 'granted' ? (
+          <View style={[st.row, { marginTop: 6 }]}>
+            <Text style={[st.p, { color: c.ph, flex: 1 }]}>{perm === 'denied' ? '휴대폰 설정에서 이 앱의 알림이 꺼져 있어요.' : '알림을 허용해야 일정 알림과 리마인드가 와요.'}</Text>
+            <Btn
+              label={perm === 'denied' ? '설정 열기' : '알림 허용'}
+              onPress={async () => {
+                if (perm === 'denied') return Linking.openSettings();
+                await askPermission();
+                setPerm(await permission());
+              }}
+            />
+          </View>
+        ) : null}
+
+        <Text style={[st.label, t]}>일정 알림</Text>
+        <Text style={[st.p, m, { marginTop: 0 }]}>계획한 일정이 시작하기 전에 알려요. 일정마다 따로 바꿀 수도 있어요.</Text>
+        <View style={st.chips}>
+          {[null, ...LEADS].map((v) => {
+            const on = v === notify.planLead;
+            return (
+              <Pressable
+                key={String(v)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`일정 알림 ${v == null ? '끔' : leadLabel(v)}`}
+                onPress={() => saveNotify({ ...notify, planLead: v })}
+                style={[st.chip, { borderColor: on ? c.co : c.line, backgroundColor: on ? c.coTint : 'transparent' }]}
+              >
+                <Text style={{ color: on ? c.co : c.ink, fontWeight: on ? '800' : '600' }}>{v == null ? '끔' : leadLabel(v)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={[st.label, t]}>매일 리마인드</Text>
+        {DAILY.map((d) => (
+          <View key={d.key} style={[st.row, st.placeRow, { borderTopColor: c.line }]}>
+            <Text style={[t, { flex: 1, fontSize: 15 }]}>{d.label}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${d.label} 시간 ${ampm(notify[d.key].min)}. 눌러서 바꾸기`}
+              onPress={() => setTimeFor(d.key)}
+              hitSlop={6}
+              style={[st.time, { borderColor: c.line }]}
+            >
+              <Text style={{ color: notify[d.key].on ? c.co : c.mute, fontWeight: '700' }}>{ampm(notify[d.key].min)}</Text>
+            </Pressable>
+            <Switch value={notify[d.key].on} onValueChange={(on) => saveNotify({ ...notify, [d.key]: { ...notify[d.key], on } })} trackColor={{ true: c.co }} accessibilityLabel={d.label} />
+          </View>
+        ))}
+        <Text style={[st.p, m]}>할 일마다 리마인드 시간을 정하려면 계획하기 › 할 일에서 "⏰ 알림"을 누르세요.</Text>
+        {canNotify && (
+          <View style={{ marginTop: 12, alignSelf: 'flex-start' }}>
+            <Btn
+              label="알림 시험 (5초 뒤)"
+              onPress={async () => {
+                setMsg((await testAlert()) ? '5초 뒤에 시험 알림이 와요.' : '알림이 허용되지 않았어요.');
+                setPerm(await permission());
+              }}
+            />
+          </View>
+        )}
+      </View>
+      {timeFor && (
+        <BottomSheet onClose={() => setTimeFor(null)}>
+          <Text style={[st.h2, t]}>{DAILY.find((d) => d.key === timeFor)!.label}</Text>
+          <Text style={{ color: c.co, fontSize: 22, fontWeight: '800', marginTop: 8 }}>매일 {ampm(notify[timeFor].min)}</Text>
+          <DateTimeWheel timeOnly date={today()} min={notify[timeFor].min} onChange={(_, min) => saveNotify({ ...notify, [timeFor]: { on: true, min } })} />
+          <View style={{ marginTop: 12, alignSelf: 'flex-end' }}>
+            <Btn label="확인" onPress={() => setTimeFor(null)} />
+          </View>
+        </BottomSheet>
+      )}
 
       <View style={[st.card, { borderColor: c.line }]}>
         <View style={st.row}>
@@ -176,6 +262,10 @@ const st = StyleSheet.create({
   p: { fontSize: 14, lineHeight: 20, marginTop: 4 },
   card: { borderWidth: 1, borderRadius: 14, padding: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  label: { fontSize: 15, fontWeight: '800', marginTop: 16 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  chip: { borderWidth: 1.5, borderRadius: 16, paddingHorizontal: 12, minHeight: 34, justifyContent: 'center' },
+  time: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, minHeight: 34, justifyContent: 'center' },
   placeRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 12, marginTop: 6 },
   input: { height: 46, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
   btn: { minHeight: 46, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
