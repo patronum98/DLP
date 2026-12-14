@@ -14,6 +14,8 @@ export type Item = {
   color?: string;
   /** Plans only: minutes before the start to be alerted; -1 is none; absent follows the setting. */
   alarm?: number;
+  /** Imported from the phone's calendar: that calendar's name. */
+  cal?: string;
 };
 
 export type Kind = 'plan' | 'act' | 'phone';

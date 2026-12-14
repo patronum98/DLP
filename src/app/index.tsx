@@ -6,6 +6,7 @@ import { ToastLine, useDayEdits } from '../components/DayToast';
 import { ItemSheet } from '../components/ItemSheet';
 import { Timeline } from '../components/Timeline';
 import { TodoBar } from '../components/TodoBar';
+import { Welcome } from '../components/Welcome';
 import { WeekStrip, type CalMode } from '../components/WeekStrip';
 import { useTheme } from '../components/theme';
 import { setSelected, useSelected } from '../lib/selected';
@@ -106,6 +107,8 @@ export default function Today() {
       )}
       {/* To-dos as dots; it keeps itself above the phone's navigation bar. */}
       {calMode !== 'full' && <TodoBar />}
+      {/* First launch: basic mode, with the extras that need a permission offered one by one. */}
+      <Welcome />
       <ItemSheet date={date} target={edit} kinds={['act']} check={edit ? day.checks[edit.item.id] : undefined} onClose={() => setEdit(null)} onDelete={remove} />
     </View>
   );

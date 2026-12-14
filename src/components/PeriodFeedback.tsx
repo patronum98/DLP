@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { evaluatePeriod } from '../lib/ai';
+import { aiReady, evaluatePeriod } from '../lib/ai';
 import { aggregate, NEXT_NAME, PERIOD_NAME, periodNotes, periodRange, shiftPeriod, type Aggregate, type Bar, type Period, type Reflection } from '../lib/period';
 import { useDays, useReflection } from '../lib/store';
 import { dur, fromYmd, today, WEEKDAY } from '../lib/time';
@@ -252,9 +252,11 @@ function ReviewCard({
           />
         </View>
       ))}
-      <Pressable accessibilityRole="button" disabled={busy} onPress={ask} style={({ pressed }) => [st.btn, { backgroundColor: c.co, opacity: busy || pressed ? 0.6 : 1 }]}>
-        {busy ? <ActivityIndicator color={c.coInk} /> : <Text style={{ color: c.coInk, fontWeight: '700', fontSize: 15 }}>AI {PERIOD_NAME[kind]} 피드백 받기</Text>}
-      </Pressable>
+      {aiReady && (
+        <Pressable accessibilityRole="button" disabled={busy} onPress={ask} style={({ pressed }) => [st.btn, { backgroundColor: c.co, opacity: busy || pressed ? 0.6 : 1 }]}>
+          {busy ? <ActivityIndicator color={c.coInk} /> : <Text style={{ color: c.coInk, fontWeight: '700', fontSize: 15 }}>AI {PERIOD_NAME[kind]} 피드백 받기</Text>}
+        </Pressable>
+      )}
       {!!err && <Text style={{ color: c.ph, fontWeight: '700', marginTop: 10 }}>{err}</Text>}
       {!!r?.aiEval && <Text style={[st.ai, { color: c.ink, borderTopColor: c.line }]}>{r.aiEval}</Text>}
     </View>

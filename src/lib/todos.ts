@@ -7,7 +7,15 @@ import { addDays, fromYmd, uid, WEEKDAY } from './time';
  * The lists on the 계획하기 screen, kept on the phone outside any day:
  * to-dos (with a deadline), long-term goals (공부, 독서 …) and things not to do.
  */
-export type Todo = { id: string; text: string; done: boolean; createdAt: number; doneAt?: number; /** Deadline, YYYY-MM-DD. */ due?: string; /** Reminder, "YYYY-MM-DDTHH:MM" local. */ remind?: string };
+export type Todo = {
+  id: string;
+  text: string;
+  done: boolean;
+  createdAt: number;
+  doneAt?: number;
+  /** Deadline, YYYY-MM-DD. */ due?: string;
+  /** Reminder, "YYYY-MM-DDTHH:MM" local. */ remind?: string;
+};
 export type ListName = 'todos' | 'goals' | 'donts';
 
 const cache: Partial<Record<ListName, Todo[]>> = {};
@@ -87,6 +95,15 @@ export function duePresets(today: string): { label: string; date: string }[] {
     { label: '다음 주', date: addDays(today, 7) },
     { label: '한 달 뒤', date: addDays(today, 30) },
   ];
+}
+
+/** After a restore: forget cached lists and show the stored ones. */
+export async function reloadLists() {
+  for (const name of ['todos', 'goals', 'donts'] as const) {
+    delete cache[name];
+    const l = await loadList(name);
+    listeners[name].forEach((fn) => fn(l));
+  }
 }
 
 /** Called after any change to a list. */

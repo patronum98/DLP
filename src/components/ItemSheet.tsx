@@ -120,7 +120,7 @@ export function ItemSheet({
 
   return (
     <BottomSheet onClose={onClose} style={{ gap: 4 }}>
-      <Text style={[st.h, { color: c.ink }]}>{isNew ? `${kind === 'act' ? '한 일' : '일정'} 추가` : `${NAME[kind]} 고치기${item.auto ? ' · 자동 기록' : ''}`}</Text>
+      <Text style={[st.h, { color: c.ink }]}>{isNew ? `${kind === 'act' ? '한 일' : '일정'} 추가` : `${NAME[kind]} 고치기${item.cal ? ` · ${item.cal}` : item.auto ? ' · 자동 기록' : ''}`}</Text>
       {isNew && kinds.length > 1 && (
         <View style={[st.row, { marginBottom: 2 }]}>
           {(['plan', 'act'] as const).map((k) => (

@@ -227,3 +227,60 @@ test('alerts: plans ahead get one before they start, to-do reminders at their ti
   assert.equal(remindLabel(toRemind('2026-12-18', 1290), '2026-12-14'), '12/18(금) 오후 9:30');
   assert.deepEqual([0, 10, 60, 1440].map(leadLabel), ['정시', '10분 전', '1시간 전', '1일 전']);
 });
+
+test('backup: everything but phone-only keys goes in, and comes back out with a summary', async () => {
+  const { makeBackup, readBackup, backupFileName } = await import('../src/lib/backupFormat');
+  const now = new Date(2026, 11, 14, 9, 30);
+  const text = makeBackup(
+    [
+      ['day:2026-12-13', '{"plan":[]}'],
+      ['day:2026-12-14', '{"plan":[]}'],
+      ['todos', '[{"id":"a"},{"id":"b"}]'],
+      ['notify:tap', 'x'],
+      ['empty', null],
+    ],
+    now,
+  );
+  const { backup, summary } = readBackup(text);
+  assert.deepEqual(Object.keys(backup.data).sort(), ['day:2026-12-13', 'day:2026-12-14', 'todos']);
+  assert.deepEqual([summary.days, summary.todos, summary.keys], [2, 2, 3]);
+  assert.equal(backupFileName(now), 'haru-backup-2026-12-14.json');
+  assert.throws(() => readBackup('not json'), /백업 파일이 아니에요/);
+  assert.throws(() => readBackup('{"app":"other","data":{}}'), /하루 기록장 백업 파일이 아니에요/);
+});
+
+test('calendar: timed events become plans on their day; deletions and edits made here are kept', async () => {
+  const { eventsToItems, mergeCalendar } = await import('../src/lib/calendarMap');
+  const ev = (id: string, s: Date, e: Date, extra = {}) => ({ id, calendarId: 'g', title: id, startDate: s, endDate: e, allDay: false, ...extra });
+  const byDate = eventsToItems(
+    [
+      ev('회의', new Date(2026, 11, 14, 10, 0), new Date(2026, 11, 14, 11, 30)),
+      ev('여행', new Date(2026, 11, 14, 0, 0), new Date(2026, 11, 15, 0, 0), { allDay: true }),
+      ev('야간', new Date(2026, 11, 14, 23, 0), new Date(2026, 11, 15, 1, 0)),
+      ev('취소', new Date(2026, 11, 15, 9, 0), new Date(2026, 11, 15, 10, 0), { status: 'canceled' }),
+    ],
+    { g: { title: '구글', color: '#33B679' } },
+  );
+  assert.deepEqual([...byDate.keys()], ['2026-12-14']);
+  const items = byDate.get('2026-12-14')!;
+  assert.deepEqual(
+    items.map((x) => [x.t, x.s, x.e, x.cal, x.color, x.alarm]),
+    [
+      ['회의', 600, 690, '구글', '#33B679', -1],
+      ['야간', 1380, 1500, '구글', '#33B679', -1],
+    ],
+  );
+  const mine = { id: 'm1', s: 540, e: 600, t: '내 계획', place: '', tr: '' };
+  let day = { ...emptyDay(), plan: [mine] };
+  day = mergeCalendar(day, items)!;
+  assert.deepEqual(
+    day.plan.map((x) => x.t),
+    ['내 계획', '회의', '야간'],
+  );
+  assert.equal(mergeCalendar(day, items), null, 'no change, no save');
+  day = { ...day, dismissed: [items[1].id], overrides: { [items[0].id]: { t: '팀 회의' } } };
+  assert.deepEqual(
+    mergeCalendar(day, items)!.plan.map((x) => x.t),
+    ['내 계획', '팀 회의'],
+  );
+});

@@ -50,6 +50,16 @@ export async function saveDay(date: string, d: Day) {
   anyChange.forEach((fn) => fn());
 }
 
+/** After a restore: forget cached days and show every open screen the stored ones. */
+export async function reloadDays() {
+  cache.clear();
+  for (const [date, fns] of listeners) {
+    const d = await loadDay(date);
+    fns.forEach((fn) => fn(d));
+  }
+  anyChange.forEach((fn) => fn());
+}
+
 /* ---------- days with a schedule (the dots on the calendars) ---------- */
 
 const anyChange = new Set<() => void>();

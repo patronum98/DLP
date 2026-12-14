@@ -51,6 +51,19 @@
   계획하기 › 할 일: "⏰ 알림" per to-do (`RemindSheet`). Plan sheet: 알림 chips.
 - After adding a native module: `CI=1 npx expo prebuild -p android --no-install` (android/ is not in git).
 
+## Basic mode, calendar, backup, AI
+- Basic mode: nothing asks for a permission on its own. `Welcome` (first launch, on Today) and 설정 offer each
+  extra (alerts, calendar, location, usage access) and ask only when tapped. Keep it that way for new features.
+- Calendar (`src/lib/calendar.ts`, expo-calendar): reads the phone's calendars (Google accounts on the phone,
+  Samsung …), one way. Timed events from 14 days back to 60 ahead become plans with ids `c-…`, `auto`,
+  `cal` (calendar name), its colour and `alarm: -1`; merge rules in `src/lib/calendarMap.ts` (tested) keep
+  deletions (`dismissed`) and edits (`overrides`). Runs at start and on foreground (`useCalendarSync`).
+- Backup (`src/lib/backup.ts`, format in `backupFormat.ts`, tested): every AsyncStorage key to a JSON file shared
+  with the share sheet; restore picks a file, keeps a copy in `before-restore.json`, then `reloadDays/Lists/Notify`.
+  Android Auto Backup is on (`allowBackup`), so app data also goes to the Google account.
+- AI: no key in the app. `src/lib/ai.ts` talks to a relay server at `EXPO_PUBLIC_AI_URL`; without it `aiReady`
+  is false and AI buttons are hidden. A key an older version saved is deleted at start (`forgetOldKey`).
+
 ## Build and release
 - Build an APK only when the user asks ("빌드해줘").
 - Web preview / claude.ai artifact: `npm i --no-save react-native-web react-dom@<react's exact version> && node scripts/build-artifact.mjs`

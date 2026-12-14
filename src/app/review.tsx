@@ -8,7 +8,7 @@ import { PeriodFeedback } from '../components/PeriodFeedback';
 import { PortraitCard } from '../components/PortraitCard';
 import { UsageGrid } from '../components/Timeline';
 import { useTheme } from '../components/theme';
-import { evaluate, portrait } from '../lib/ai';
+import { aiReady, evaluate, portrait } from '../lib/ai';
 import { setSelected, useSelected } from '../lib/selected';
 import { notes, stats } from '../lib/stats';
 import { useDay } from '../lib/store';
@@ -163,7 +163,7 @@ function DayFeedback({ header }: { header: ReactNode }) {
               • {n}
             </Text>
           ))}
-          <AskBtn label="AI 평가 받기" busy={busy === 'eval'} onPress={() => ask('eval')} />
+          {aiReady && <AskBtn label="AI 평가 받기" busy={busy === 'eval'} onPress={() => ask('eval')} />}
           {!!day.aiEval && <Text style={[st.ai, { color: c.ink, borderTopColor: c.line }]}>{day.aiEval}</Text>}
         </View>
 
@@ -193,7 +193,7 @@ function DayFeedback({ header }: { header: ReactNode }) {
             placeholderTextColor={c.mute}
             style={[st.area, { borderColor: c.line, color: c.ink, minHeight: 150 }]}
           />
-          <AskBtn label="AI가 그린 오늘의 나" busy={busy === 'portrait'} onPress={() => ask('portrait')} />
+          {aiReady && <AskBtn label="AI가 그린 오늘의 나" busy={busy === 'portrait'} onPress={() => ask('portrait')} />}
           {day.portrait && <PortraitCard p={day.portrait} />}
         </View>
         {!!err && <Text style={{ color: c.ph, fontWeight: '700' }}>{err}</Text>}

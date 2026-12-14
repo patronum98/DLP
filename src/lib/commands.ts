@@ -1,4 +1,4 @@
-import { parseWithClaude } from './ai';
+import { aiReady, parseWithClaude } from './ai';
 import { overlap, sim } from './match';
 import { parse, type Command } from './parse';
 import { pastPlans } from './past';
@@ -44,7 +44,7 @@ export async function run(text: string, viewing: string, only?: 'plan'): Promise
   const kind = r.kind as Kind;
   if (r.op === 'add') {
     if (r.s == null) {
-      const ai = await parseWithClaude(text).catch(() => null);
+      const ai = aiReady ? await parseWithClaude(text).catch(() => null) : null;
       if (!ai) return fail('시간을 못 찾았어요. 예: 3시 운동 · 오후 2시-4시 공부 @도서관');
       r = only ? { ...ai, kind: 'plan' } : ai;
     }

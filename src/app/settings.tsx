@@ -7,8 +7,8 @@ import UsageStats from '../../modules/usage-stats';
 import { MenuButton } from '../components/AppMenu';
 import { BottomSheet } from '../components/BottomSheet';
 import { DateTimeWheel } from '../components/DateTimeWheel';
+import { BackupCard, CalendarCard } from '../components/SettingsCards';
 import { useTheme } from '../components/theme';
-import { getApiKey, setApiKey } from '../lib/ai';
 import { currentPosition, isTracking, startTracking, stopTracking } from '../lib/location';
 import { loadSettings, saveSettings, type SavedPlace } from '../lib/store';
 import { ampm, DAILY, LEADS, leadLabel } from '../lib/alerts';
@@ -20,8 +20,6 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const [tracking, setTracking] = useState(false);
   const [usage, setUsage] = useState<boolean | null>(null);
-  const [hasKey, setHasKey] = useState(false);
-  const [key, setKey] = useState('');
   const [places, setPlaces] = useState<SavedPlace[]>([]);
   const [placeName, setPlaceName] = useState('');
   const [msg, setMsg] = useState('');
@@ -32,7 +30,6 @@ export default function SettingsScreen() {
   const refresh = useCallback(() => {
     isTracking().then(setTracking);
     setUsage(UsageStats ? UsageStats.hasPermission() : null);
-    getApiKey().then((k) => setHasKey(!!k));
     loadSettings().then((s) => setPlaces(s.places));
     permission().then(setPerm, () => {});
   }, []);
@@ -82,6 +79,7 @@ export default function SettingsScreen() {
         <Text style={[st.h1, t, { flex: 1 }]}>설정</Text>
         <MenuButton />
       </View>
+      <Text style={[st.p, m, { marginTop: -8 }]}>모든 권한을 꺼도 계획하기, 할 일, 기록, 피드백은 그대로 쓸 수 있어요(기본 모드). 아래에서 필요한 것만 켜세요.</Text>
       {!!msg && <Text style={{ color: c.ph, fontWeight: '700' }}>{msg}</Text>}
 
       <View style={[st.card, { borderColor: c.line }]}>
@@ -162,6 +160,9 @@ export default function SettingsScreen() {
         </BottomSheet>
       )}
 
+      <CalendarCard />
+      <BackupCard />
+
       <View style={[st.card, { borderColor: c.line }]}>
         <View style={st.row}>
           <View style={{ flex: 1 }}>
@@ -213,35 +214,6 @@ export default function SettingsScreen() {
             아이폰은 애플 정책상 다른 앱의 사용 기록을 앱이 읽을 수 없어요. 폰 칸은 입력창에 "폰 10시 유튜브 40분"처럼 직접 적어 주세요. 하루 합계는 아이폰 설정 &gt; 스크린 타임에서 볼 수 있어요.
           </Text>
         )}
-      </View>
-
-      <View style={[st.card, { borderColor: c.line }]}>
-        <Text style={[st.h2, t]}>Claude 연결</Text>
-        <Text style={[st.p, m]}>AI 평가, 오늘의 나 그리기, 어려운 문장 해석에 쓰여요. 키는 휴대폰의 보안 저장소에만 보관돼요. {hasKey ? '지금 키가 저장되어 있어요.' : '아직 키가 없어요.'}</Text>
-        <View style={[st.row, { marginTop: 10 }]}>
-          <TextInput
-            value={key}
-            onChangeText={setKey}
-            placeholder="sk-ant-…"
-            placeholderTextColor={c.mute}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={[st.input, { borderColor: c.line, color: c.ink, flex: 1 }]}
-          />
-          <Btn
-            label={key ? '저장' : hasKey ? '키 지우기' : '저장'}
-            onPress={async () => {
-              await setApiKey(key.trim());
-              setKey('');
-              setHasKey(!!key.trim());
-              setMsg(key.trim() ? 'API 키를 저장했어요.' : 'API 키를 지웠어요.');
-            }}
-          />
-        </View>
-        <Pressable onPress={() => Linking.openURL('https://platform.claude.com')} accessibilityRole="link">
-          <Text style={{ color: c.co, marginTop: 10, textDecorationLine: 'underline' }}>API 키 만들기 (platform.claude.com)</Text>
-        </Pressable>
       </View>
     </ScrollView>
   );

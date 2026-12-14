@@ -10,20 +10,22 @@ import type { Command } from './parse';
 import type { Day, Item, Portrait } from './types';
 
 /**
- * Claude features call the API straight from the phone with the person's own key,
- * kept in the OS keychain/keystore (expo-secure-store), never in app storage or code.
+ * Claude features go through the app's own relay server, which holds the API key; the app never has
+ * one (a key inside an app can be pulled out of it). Set the server's address at build time with
+ * EXPO_PUBLIC_AI_URL; without it the AI buttons are hidden and the rest of the app works as usual.
  */
-const KEY = 'anthropic_api_key';
 const MODEL = 'claude-opus-5-5';
+const AI_URL = process.env.EXPO_PUBLIC_AI_URL ?? '';
+export const aiReady = !!AI_URL;
 
-export const getApiKey = () => SecureStore.getItemAsync(KEY);
-export const setApiKey = (v: string) => (v ? SecureStore.setItemAsync(KEY, v) : SecureStore.deleteItemAsync(KEY));
+/** Earlier versions kept a person's own key on the phone: remove it. */
+const OLD_KEY = 'anthropic_api_key';
+export const forgetOldKey = () => SecureStore.deleteItemAsync(OLD_KEY).catch(() => {});
 
 async function client() {
-  const apiKey = await getApiKey();
-  if (!apiKey) throw new Error('설정에서 Claude API 키를 먼저 넣어 주세요.');
-  // A personal app holding its owner's key on their own device, so client-side use is intended here.
-  return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  if (!AI_URL) throw new Error('AI 기능은 아직 준비 중이에요.');
+  // The relay adds the key; the placeholder only satisfies the SDK.
+  return new Anthropic({ baseURL: AI_URL, apiKey: 'relay', dangerouslyAllowBrowser: true });
 }
 
 /** Common request options: refusal fallbacks on by default, as recommended for this model. */

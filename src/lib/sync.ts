@@ -70,7 +70,8 @@ const MIN_SESSION = 60 * 1000;
 
 async function phoneItems(date: string): Promise<{ items: Item[] | null; note?: string }> {
   if (Platform.OS !== 'android' || !UsageStats) return { items: null };
-  if (!UsageStats.hasPermission()) return { items: null, note: '설정에서 "사용 정보 접근"을 켜면 폰 사용이 자동으로 기록돼요.' };
+  // Basic mode: without the permission there is simply no phone column; 설정 explains how to turn it on.
+  if (!UsageStats.hasPermission()) return { items: null };
   const start = fromYmd(date).getTime();
   const sessions = await UsageStats.getSessions(start, start + 24 * 3600 * 1000);
   // Join quick back-and-forth in the same app into one stretch, then drop glances under a minute.

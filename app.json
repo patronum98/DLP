@@ -51,6 +51,14 @@
         {
           "color": "#2a44e8"
         }
+      ],
+      "expo-sharing",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "구글·삼성 캘린더 등 휴대폰 캘린더의 일정을 계획으로 가져오려고 캘린더를 읽어요.",
+          "remindersPermission": false
+        }
       ]
     ],
     "scheme": "haru",

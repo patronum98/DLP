@@ -49,6 +49,14 @@ export async function saveNotify(s: NotifySettings) {
   syncSoon();
 }
 
+/** After a restore: read the alert settings again. */
+export async function reloadNotify() {
+  cached = null;
+  const s = await loadNotify();
+  listeners.forEach((fn) => fn(s));
+  syncSoon();
+}
+
 export function useNotify() {
   const [s, setS] = useState<NotifySettings>(cached ?? DEFAULT_NOTIFY);
   useEffect(() => {
@@ -159,13 +167,14 @@ async function open(r: Notifications.NotificationResponse | null) {
 }
 
 /**
- * Once, at the app's root: asks for permission on first launch, keeps the alerts in step with plans,
+ * Once, at the app's root: keeps the alerts in step with plans,
  * to-dos and the clock, and opens the right screen when an alert is tapped.
  */
 export function useAlerts() {
   useEffect(() => {
     if (!canNotify) return;
-    askPermission().then(syncSoon, () => {});
+    // Basic mode: never asks here. The welcome sheet, 설정 and a to-do's ⏰ ask when the person wants alerts.
+    syncSoon();
     const offs = [onAnyDayChange(syncSoon), onListChange('todos', syncSoon)];
     const app = AppState.addEventListener('change', (st) => st === 'active' && syncSoon());
     const tap = Notifications.addNotificationResponseReceivedListener((r) => void open(r));
