@@ -9,6 +9,7 @@ import { SwipeNav } from '../components/SwipeNav';
 import { useTheme } from '../components/theme';
 import { forgetOldKey } from '../lib/ai';
 import { useCalendarSync } from '../lib/calendar';
+import { useCloudSync } from '../lib/cloud';
 import { useAlerts } from '../lib/notify';
 
 export default function Layout() {
@@ -17,6 +18,8 @@ export default function Layout() {
   useAlerts();
   // Google · Samsung … calendars chosen in 설정, imported as plans.
   useCalendarSync();
+  // Signed-in sync with the person's other phones (설정 › 동기화); nothing without sign-in.
+  useCloudSync();
   // The app no longer takes a Claude key: remove one an earlier version stored.
   useEffect(() => void forgetOldKey(), []);
   return (

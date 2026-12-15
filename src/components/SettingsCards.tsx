@@ -1,9 +1,10 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { canBackup, lastBackup, pickBackup, restoreBackup, shareBackup } from '../lib/backup';
 import type { Backup, BackupSummary } from '../lib/backupFormat';
+import { cloudReady, deleteAccount, sendCode, signOut, syncNow, useCloud, verifyCode } from '../lib/cloud';
 import { askCalendar, calPermission, canCalendar, phoneCalendars, saveCal, syncCalendar, useCal, type PhoneCalendar } from '../lib/calendar';
 import { BottomSheet } from './BottomSheet';
 import { useTheme } from './theme';
@@ -108,6 +109,138 @@ export function CalendarCard() {
   );
 }
 
+const when = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isFinite(d.getTime()) ? `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` : '알 수 없음';
+};
+
+/** 설정 › 동기화: optional sign-in with an emailed code, then records follow the person to other phones. */
+export function SyncCard() {
+  const c = useTheme();
+  const cloud = useCloud();
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState<'' | 'send' | 'verify' | 'out' | 'delete'>('');
+  const [note, onMsg] = useState('');
+  const [askDelete, setAskDelete] = useState(false);
+  const input = [st.input, { borderColor: c.line, color: c.ink }];
+  const act = async (b: typeof busy, fn: () => Promise<void>) => {
+    setBusy(b);
+    onMsg('');
+    try {
+      await fn();
+    } catch (e) {
+      onMsg(e instanceof Error ? e.message : '잠시 뒤 다시 해 주세요.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <View style={[st.card, { borderColor: c.line }]}>
+      <Text style={[st.h2, { color: c.ink }]}>동기화</Text>
+      <Text style={[st.p, { color: c.mute }]}>
+        로그인하면 계획·기록·할 일·피드백이 같은 계정으로 로그인한 다른 휴대폰(안드로이드·아이폰)과 자동으로 맞춰져요. 로그인하지 않아도 앱은 지금처럼 이 휴대폰에서 그대로 쓸 수 있어요.
+      </Text>
+      {!cloudReady ? (
+        <Text style={[st.p, { color: c.ph }]}>이 버전에는 동기화 서버가 아직 연결되지 않았어요.</Text>
+      ) : cloud.email ? (
+        <>
+          <Text style={[st.p, { color: c.ink, fontWeight: '700' }]}>{cloud.email}</Text>
+          <Text style={[st.p, { color: c.mute }]}>{cloud.busy ? '동기화하는 중…' : cloud.last ? `마지막 동기화: ${when(cloud.last)}` : '아직 동기화하지 않았어요.'}</Text>
+          {!!cloud.error && <Text style={[st.p, { color: c.co, fontWeight: '700' }]}>{cloud.error}</Text>}
+          <View style={st.acts}>
+            <Btn label="지금 동기화" busy={cloud.busy} onPress={() => void syncNow()} />
+            <Btn soft label="로그아웃" busy={busy === 'out'} onPress={() => act('out', signOut)} />
+          </View>
+          <Text style={[st.p, { color: c.mute }]}>로그아웃해도 이 휴대폰의 기록은 그대로 남아요. 휴대폰 캘린더에서 가져온 일정, 알림·위치 설정은 휴대폰마다 따로예요.</Text>
+          <Pressable accessibilityRole="button" onPress={() => setAskDelete(true)} hitSlop={8} style={{ marginTop: 12, alignSelf: 'flex-start' }}>
+            <Text style={{ color: c.mute, textDecorationLine: 'underline', fontSize: 13 }}>계정 삭제</Text>
+          </Pressable>
+        </>
+      ) : (
+        <>
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            placeholder="이메일 주소"
+            placeholderTextColor={c.mute}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            autoCorrect={false}
+            style={[input, { marginTop: 12 }]}
+          />
+          {sent && (
+            <TextInput
+              value={code}
+              onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 8))}
+              placeholder="메일로 받은 숫자 코드"
+              placeholderTextColor={c.mute}
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              style={[input, { marginTop: 8, letterSpacing: 4 }]}
+            />
+          )}
+          <View style={st.acts}>
+            {sent && (
+              <Btn
+                label="로그인"
+                busy={busy === 'verify'}
+                onPress={() =>
+                  act('verify', async () => {
+                    if (code.length < 6) throw new Error('메일로 받은 코드를 넣어 주세요.');
+                    await verifyCode(email, code);
+                    setSent(false);
+                    setCode('');
+                  })
+                }
+              />
+            )}
+            <Btn
+              soft={sent}
+              label={sent ? '코드 다시 받기' : '이메일로 코드 받기'}
+              busy={busy === 'send'}
+              onPress={() =>
+                act('send', async () => {
+                  if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new Error('이메일 주소를 확인해 주세요.');
+                  await sendCode(email);
+                  setSent(true);
+                  onMsg('메일로 코드를 보냈어요. 메일이 안 보이면 스팸함도 확인해 주세요.');
+                })
+              }
+            />
+          </View>
+          <Text style={[st.p, { color: c.mute }]}>비밀번호 없이 메일로 받은 코드로 로그인해요. 처음이면 계정이 만들어지고, 이 휴대폰의 기록이 계정에 올라가요.</Text>
+        </>
+      )}
+      {!!note && <Text style={[st.p, { color: c.co, fontWeight: '700' }]}>{note}</Text>}
+      {askDelete && (
+        <BottomSheet onClose={() => setAskDelete(false)}>
+          <Text style={[st.h2, { color: c.ink }]}>계정을 삭제할까요?</Text>
+          <Text style={[st.p, { color: c.ink, fontSize: 15 }]}>서버에 올라간 기록과 계정이 모두 지워지고 되돌릴 수 없어요. 이 휴대폰에 있는 기록은 그대로 남아요.</Text>
+          <View style={st.acts}>
+            <Btn soft label="취소" onPress={() => setAskDelete(false)} />
+            <View style={{ flex: 1 }} />
+            <Btn
+              label="삭제하기"
+              busy={busy === 'delete'}
+              onPress={() =>
+                act('delete', async () => {
+                  await deleteAccount();
+                  setAskDelete(false);
+                  onMsg('계정을 삭제했어요.');
+                })
+              }
+            />
+          </View>
+        </BottomSheet>
+      )}
+    </View>
+  );
+}
+
 /** 설정 › 백업: a file to keep elsewhere, and restoring from one. */
 export function BackupCard() {
   const c = useTheme();
@@ -120,11 +253,6 @@ export function BackupCard() {
       lastBackup().then(setLast, () => {});
     }, []),
   );
-  const when = (iso: string) => {
-    const d = new Date(iso);
-    return Number.isFinite(d.getTime()) ? `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` : '알 수 없음';
-  };
-
   return (
     <View style={[st.card, { borderColor: c.line }]}>
       <Text style={[st.h2, { color: c.ink }]}>백업 · 복원</Text>
@@ -215,5 +343,6 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, minHeight: 48 },
   swatch: { width: 14, height: 14, borderRadius: 4 },
   acts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, alignItems: 'center' },
+  input: { borderWidth: 1, borderRadius: 10, minHeight: 46, paddingHorizontal: 12, fontSize: 16 },
   btn: { minHeight: 46, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

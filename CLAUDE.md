@@ -62,6 +62,13 @@
 - Backup (`src/lib/backup.ts`, format in `backupFormat.ts`, tested): every AsyncStorage key to a JSON file shared
   with the share sheet; restore picks a file, keeps a copy in `before-restore.json`, then `reloadDays/Lists/Notify`.
   Android Auto Backup is on (`allowBackup`), so app data also goes to the Google account.
+- Sync (optional sign-in, `src/lib/cloud.ts`, Supabase): email 6-digit code (`signInWithOtp`/`verifyOtp`), then each
+  AsyncStorage key is one row of `haru_kv` (`supabase/schema.sql`: RLS per user, server-set `updated_at`, `delete_my_account`).
+  What a sync does is pure and tested in `src/lib/cloudPlan.ts` (`planSync`: per-key hashes of the last agreed value; changed on
+  both sides → days and id lists merged item by item). Phone-only keys (`isShared`): calendar/notify/settings/welcome, `sync:*`,
+  `sb-*`; calendar plans (`c-…`) never leave the phone. Runs at start, on foreground, 5 s after a day or list change (`useCloudSync`).
+  Needs `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_KEY` (anon key) in `.env.local`; without them `cloudReady` is false.
+  A new stored key is synced automatically; add it to `LOCAL_KEYS` if it describes the phone, not the person.
 - AI: no key in the app. `src/lib/ai.ts` talks to a relay server at `EXPO_PUBLIC_AI_URL`; without it `aiReady`
   is false and AI buttons are hidden. A key an older version saved is deleted at start (`forgetOldKey`).
 

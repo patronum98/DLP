@@ -7,7 +7,7 @@ import UsageStats from '../../modules/usage-stats';
 import { MenuButton } from '../components/AppMenu';
 import { BottomSheet } from '../components/BottomSheet';
 import { DateTimeWheel } from '../components/DateTimeWheel';
-import { BackupCard, CalendarCard } from '../components/SettingsCards';
+import { BackupCard, CalendarCard, SyncCard } from '../components/SettingsCards';
 import { useTheme } from '../components/theme';
 import { currentPosition, isTracking, startTracking, stopTracking } from '../lib/location';
 import { loadSettings, saveSettings, type SavedPlace } from '../lib/store';
@@ -160,6 +160,7 @@ export default function SettingsScreen() {
         </BottomSheet>
       )}
 
+      <SyncCard />
       <CalendarCard />
       <BackupCard />
 

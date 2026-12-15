@@ -262,3 +262,8 @@ export function useReflection(k: string) {
   );
   return [r?.k === k ? r.r : null, save] as const;
 }
+
+/** After a restore or a sync: forget cached reviews so the next look reads the stored ones. */
+export function reloadReflections() {
+  reflections.clear();
+}
